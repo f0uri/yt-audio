@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#0D1117</color>
+    <color name="gold_light">#E9BE5A</color>
+    <color name="gold_dark">#C9962E</color>
+    <color name="gold_text">#2A1D05</color>
+    <color name="card_bg">#161B22</color>
+    <color name="text_primary">#E6EDF3</color>
+    <color name="text_secondary">#8B949E</color>
+    <color name="error">#F87171</color>
+</resources>
