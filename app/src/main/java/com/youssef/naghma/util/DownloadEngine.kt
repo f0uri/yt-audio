@@ -6,7 +6,7 @@ import android.net.Uri
 import android.os.Environment
 import com.youssef.naghma.data.VideoInfo
 import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.media.MediaFormat
+import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.io.File
 
@@ -22,9 +22,12 @@ object DownloadEngine {
      * Initializes NewPipe once with the OkHttp-backed downloader.
      * Call from a background coroutine or before any extraction.
      */
+    private var initialized = false
+
     fun init() {
-        if (!NewPipe.isInitialized()) {
+        if (!initialized) {
             NewPipe.init(HttpClients.downloader)
+            initialized = true
         }
     }
 
@@ -71,7 +74,7 @@ object DownloadEngine {
                 fileName
             )
             setMimeType("audio/mp4")
-            setNotificationVisible(true)
+            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
         }
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         return dm.enqueue(request)
