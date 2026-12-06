@@ -38,19 +38,15 @@ jobs:
           gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
           exit ${PIPESTATUS[0]}
 
-      - name: Save build errors to gist
+      - name: Save build errors to repo
         if: failure()
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tail -80 /tmp/build.log > /tmp/errors.txt
-          curl -s -X POST \
-            -H "Authorization: token $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github.v3+json" \
-            -F "description=build-errors-${{ github.run_id }}" \
-            -F "public=true" \
-            -F "files[errors.txt]@/tmp/errors.txt" \
-            "https://api.github.com/gists"
+          cp /tmp/build.log build-errors.txt
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add build-errors.txt
+          git commit -m "build errors: ${{ github.run_id }}" || true
+          git push origin main 2>&1 || true
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
