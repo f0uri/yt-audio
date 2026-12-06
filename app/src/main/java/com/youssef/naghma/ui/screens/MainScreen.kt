@@ -1,5 +1,6 @@
 package com.youssef.naghma.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -21,12 +23,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -92,7 +96,14 @@ fun MainScreen(viewModel: NaghmaViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFFE9BE5A),
+                        unfocusedBorderColor = Color(0x44FFFFFF),
+                        focusedTextColor = Color(0xFFE6E6E6),
+                        unfocusedTextColor = Color(0xFFE6E6E6),
+                        cursorColor = Color(0xFFE9BE5A)
+                    )
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
@@ -208,6 +219,27 @@ fun MainScreen(viewModel: NaghmaViewModel) {
             }
         }
 
+        // How it works — fills the home screen when nothing is loaded yet
+        if (viewModel.currentVideo.value == null && !viewModel.loading.value && viewModel.error.value.isEmpty()) {
+            Spacer(modifier = Modifier.height(20.dp))
+            GlassCard(modifier = Modifier.fillMaxWidth()) { padding ->
+                Column(modifier = Modifier.padding(padding)) {
+                    Text(
+                        text = "كيف تستعمل التطبيق؟",
+                        color = Color(0xFFE9BE5A),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HowStep(number = "1", text = "انسخ رابط الفيديو من يوتيوب")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HowStep(number = "2", text = "الصقه هنا بزر «لصق الرابط»")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HowStep(number = "3", text = "اضغط «تنزيل الصوت» واحفظه في التنزيلات")
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
     }
 }
@@ -256,6 +288,32 @@ private fun ResultCard(video: VideoInfo, onDownload: () -> Unit) {
             text = "بدء التنزيل",
             onClick = onDownload,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun HowStep(number: String, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color(0xFFE9BE5A), Color(0xFFC9962E)))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = number,
+                color = Color(0xFF2A1D05),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = text,
+            color = Color(0xFFE6E6E6),
+            fontSize = 14.sp
         )
     }
 }
