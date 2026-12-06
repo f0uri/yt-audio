@@ -34,7 +34,7 @@ class OkHttpDownloader(private val client: OkHttpClient) : Downloader() {
         }
 
         client.newCall(okRequest).execute().use { resp ->
-            val headers = LinkedHashMap<String, List<String>>()
+            val headers = LinkedHashMap<String, MutableList<String>>()
             resp.headers.forEach { (name, value) ->
                 headers.getOrPut(name) { mutableListOf() }.add(value)
             }
