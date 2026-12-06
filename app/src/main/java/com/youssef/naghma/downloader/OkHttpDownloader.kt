@@ -15,17 +15,17 @@ import org.schabi.newpipe.extractor.downloader.Response
 class OkHttpDownloader(private val client: OkHttpClient) : Downloader() {
 
     override fun execute(request: Request): Response {
-        val builder = OkHttpRequest.Builder().url(request.url())
+        val builder = OkHttpRequest.Builder().url(request.url)
 
-        for ((name, values) in request.headers()) {
+        for ((name, values) in request.headers) {
             for (value in values) {
                 builder.addHeader(name, value)
             }
         }
 
-        val okRequest = when (request.httpMethod()) {
+        val okRequest = when (request.httpMethod) {
             "POST" -> {
-                val data = request.dataToSend()
+                val data = request.dataToSend
                 val body = (data ?: "").toRequestBody()
                 builder.post(body).build()
             }
@@ -48,7 +48,7 @@ class OkHttpDownloader(private val client: OkHttpClient) : Downloader() {
                 resp.message ?: "",
                 headers,
                 bodyStr,
-                request.url()
+                request.url
             )
         }
     }

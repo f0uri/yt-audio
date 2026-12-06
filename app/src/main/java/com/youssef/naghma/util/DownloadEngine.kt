@@ -45,7 +45,7 @@ object DownloadEngine {
     }
 
     private fun pickBestAudioUrl(info: StreamInfo): String {
-        val candidates = info.audioStreams.filter { it.isUrl() }
+        val candidates = info.audioStreams.filter { it.isUrl }
         if (candidates.isEmpty()) {
             throw java.io.IOException("لا يوجد مسار صوتي متاح لهذا الفيديو")
         }
