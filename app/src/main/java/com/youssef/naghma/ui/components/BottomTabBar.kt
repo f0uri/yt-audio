@@ -7,15 +7,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -37,6 +36,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.youssef.naghma.ui.theme.NadaColors
+import com.youssef.naghma.ui.theme.NadaFonts
 
 enum class NaghmaTab(val label: String) {
     HOME("الرئيسية"),
@@ -44,9 +45,8 @@ enum class NaghmaTab(val label: String) {
 }
 
 /**
- * A floating gold pill tab bar pinned to the bottom of the screen,
- * GitBuild style: gold gradient, dark-brown labels, soft shadow.
- * Tabs shrink slightly and buzz on press, so every tap is felt.
+ * nada's .tabbar: glass pill, 26dp radius, 6dp padding, icon 22dp +
+ * 10.5sp label per tab; active tab gets accent-d text on a chip bg.
  */
 @Composable
 fun BottomTabBar(
@@ -54,21 +54,20 @@ fun BottomTabBar(
     onTabSelected: (NaghmaTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val gradient = Brush.linearGradient(
-        listOf(Color(0xFFE9BE5A), Color(0xFFC9962E))
-    )
-    val shape = RoundedCornerShape(32.dp)
+    val dark = isSystemInDarkTheme()
+    val bg = if (dark) NadaColors.GlassDark else NadaColors.GlassLight
+    val line = if (dark) NadaColors.LineDark else NadaColors.LineLight
+    val shape = RoundedCornerShape(26.dp)
     Box(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .padding(horizontal = 24.dp)
-                .shadow(12.dp, shape)
+                .shadow(10.dp, shape, spotColor = Color(0x125A3C28))
                 .clip(shape)
-                .background(gradient)
-                .border(1.dp, Color(0xFFB4831F), shape)
-                .padding(horizontal = 8.dp),
+                .background(bg)
+                .border(1.dp, line, shape)
+                .padding(6.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -95,19 +94,25 @@ private fun TabItem(
     label: String,
     onClick: () -> Unit
 ) {
+    val dark = isSystemInDarkTheme()
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
+        targetValue = if (pressed) 0.97f else 1f,
         animationSpec = spring(stiffness = 500f, dampingRatio = 0.65f),
         label = "tabScale"
     )
-    val contentColor = if (selected) Color(0xFF2A1D05) else Color(0x992A1D05)
-    Row(
+    val soft = if (dark) NadaColors.SoftDark else NadaColors.SoftLight
+    val accentD = if (dark) NadaColors.AccentDarkDark else NadaColors.AccentDarkLight
+    val chip = if (dark) NadaColors.ChipDark else NadaColors.ChipLight
+    val contentColor = if (selected) accentD else soft
+    Column(
         modifier = Modifier
+            .weight(1f)
             .graphicsLayer(scaleX = scale, scaleY = scale)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) chip else Color.Transparent)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -116,9 +121,9 @@ private fun TabItem(
                     onClick()
                 }
             )
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = icon,
@@ -126,12 +131,13 @@ private fun TabItem(
             tint = contentColor,
             modifier = Modifier.size(22.dp)
         )
-        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = label,
             color = contentColor,
-            fontSize = 15.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = NadaFonts,
+            modifier = Modifier.padding(top = 3.dp)
         )
     }
 }
