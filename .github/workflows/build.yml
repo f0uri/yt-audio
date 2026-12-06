@@ -26,6 +26,12 @@ jobs:
             yes | sdkmanager --licenses > /dev/null 2>&1 || true
           fi
 
+      - name: Install Android SDK Platform 37
+        run: |
+          if command -v sdkmanager >/dev/null 2>&1; then
+            sdkmanager "platforms;android-37" "build-tools;37.0.0" 2>&1
+          fi
+
       - name: Setup Gradle 8.9
         run: |
           curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
