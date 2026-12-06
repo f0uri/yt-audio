@@ -38,9 +38,10 @@ android {
         jvmTarget = "17"
     }
 
+    coreLibraryDesugaringEnabled = true
+
     buildFeatures {
         compose = true
-        coreLibraryDesugaringEnabled = true
     }
 }
 
