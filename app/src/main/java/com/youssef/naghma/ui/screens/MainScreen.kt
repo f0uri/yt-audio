@@ -107,7 +107,7 @@ fun MainScreen(viewModel: NaghmaViewModel) {
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "نسخ الرابط",
+                            text = "لصق الرابط",
                             color = Color(0xFFE9BE5A),
                             fontSize = 14.sp
                         )
