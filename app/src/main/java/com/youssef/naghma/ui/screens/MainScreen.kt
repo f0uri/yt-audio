@@ -30,12 +30,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeType
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontFamily
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.youssef.naghma.NaghmaViewModel
 import com.youssef.naghma.data.VideoInfo
 import com.youssef.naghma.ui.components.GlassCard
@@ -91,7 +91,7 @@ fun MainScreen(viewModel: NaghmaViewModel) {
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeType = ImeType.Uri),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     shape = RoundedCornerShape(12.dp)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
