@@ -22,23 +22,10 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
-
-      - name: Install Android SDK Platform 37
-        run: |
-          SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -f "$SDKMGR" ]; then
-            SDKMGR="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          fi
-          if [ ! -f "$SDKMGR" ]; then
-            echo "::error::sdkmanager not found at $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-            exit 1
-          fi
-          echo "Using sdkmanager: $SDKMGR"
-          yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
-          "$SDKMGR" "platforms;android-37.0" "build-tools;37.0.0" 2>&1 | while IFS= read -r line; do
-            echo "::error::$line"
-          done
-          exit ${PIPESTATUS[0]}
+        with:
+          sdk-packages: |
+            platforms;android-37
+            build-tools;37.0.0
 
       - name: Setup Gradle 8.9
         run: |
