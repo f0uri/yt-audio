@@ -2,6 +2,7 @@ package com.youssef.naghma
 
 import android.app.Application
 import android.content.Context
+import androidx.core.content.clipboardManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.youssef.naghma.data.HistoryItem
