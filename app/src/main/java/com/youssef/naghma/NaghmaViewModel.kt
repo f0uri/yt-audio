@@ -2,7 +2,6 @@ package com.youssef.naghma
 
 import android.app.Application
 import android.content.Context
-import androidx.core.content.clipboardManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.youssef.naghma.data.HistoryItem
@@ -64,7 +63,9 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pasteFromClipboard() {
         try {
-            val clip = context.clipboardManager?.primaryClip
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                as? android.content.ClipboardManager
+            val clip = clipboard?.primaryClip
             val text = clip?.getItemAt(0)?.text?.toString().orEmpty().trim()
             if (text.isNotEmpty()) {
                 _urlInput.value = text
