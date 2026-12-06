@@ -37,13 +37,16 @@ jobs:
         run: gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
         continue-on-error: true
 
-      - name: Upload build log
+      - name: Commit build log
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log
-          path: /tmp/build.log
-          if-no-files-found: ignore
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add /tmp/build.log
+          cp /tmp/build.log build-log.txt
+          git add build-log.txt
+          git commit -m "build log: run ${{ github.run_id }}" || true
+          git push 2>&1 || true
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
