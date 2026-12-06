@@ -38,11 +38,12 @@ jobs:
       - name: Show build errors
         if: failure()
         run: |
-          grep -i -n -E "^e: |error:|FAILED|What went wrong|Execution failed|Caused by|Dependency|requires|compile against|minCompileSdk|transform|dex|duplicate|Failed to transform|D8Dex|dexing" /tmp/build.log | head -60 | while IFS= read -r line; do
+          echo "=== What went wrong section ==="
+          awk '/What went wrong/,/^\* Try:/' /tmp/build.log | head -30 | while IFS= read -r line; do
             echo "::error::$line"
           done
-          echo "=== Last 40 lines of build log ==="
-          tail -40 /tmp/build.log | while IFS= read -r line; do
+          echo "=== Error context ==="
+          grep -i -n -E "error:|exception|FAILED|Caused by|duplicate|cannot|unable|Dexing|D8" /tmp/build.log | head -30 | while IFS= read -r line; do
             echo "::error::$line"
           done
 
