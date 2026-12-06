@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.youssef.naghma"
-    compileSdk = "37.0"
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.youssef.naghma"
