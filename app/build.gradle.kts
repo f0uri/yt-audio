@@ -12,17 +12,29 @@ android {
         applicationId = "com.youssef.naghma"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
+        resConfigs("ar", "en")
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("NAGHMA_KEYSTORE_PATH") ?: "naghma-release.keystore")
+            storePassword = System.getenv("NAGHMA_STORE_PASSWORD")
+            keyAlias = System.getenv("NAGHMA_KEY_ALIAS")
+            keyPassword = System.getenv("NAGHMA_KEY_PASSWORD")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("release")
         }
         debug {
             isMinifyEnabled = false
