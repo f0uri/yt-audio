@@ -34,19 +34,15 @@ jobs:
           gradle --version
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
-        continue-on-error: true
-
-      - name: Save build log to repo
-        if: always()
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          LOG_B64=$(tail -300 /tmp/build.log | base64 -w0)
-          gh api repos/f0uri/yt-audio/contents/build-log.txt -X PUT \
-            -f message="build log: run ${{ github.run_id }}" \
-            -f content="$LOG_B64" \
-            -f branch="main" || true
+          gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Show build errors
+        if: failure()
+        run: |
+          echo "=== BUILD ERRORS ==="
+          grep -i -E "^e: |error:|FAILED|What went wrong|Execution failed|Caused by" /tmp/build.log | head -50
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
