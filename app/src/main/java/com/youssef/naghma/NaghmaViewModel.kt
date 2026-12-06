@@ -65,10 +65,33 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
                 as? android.content.ClipboardManager
-            val clip = clipboard?.primaryClip
-            val item = clip?.getItemAt(0)
-            val text = (item?.coerceToText(context)?.toString()
-                ?: item?.uri?.toString().orEmpty()).trim()
+            if (clipboard?.hasPrimaryClip() != true) {
+                _error.value = "الحافظة فارغة — انسخ رابط الفيديو أولاً"
+                return
+            }
+            val item = clipboard.primaryClip?.getItemAt(0)
+            // 1. Plain text (the common "copy link" case).
+            var text = item?.text?.toString()?.trim().orEmpty()
+            // 2. Shared intent (YouTube's Share copies an intent carrying
+            //    the link in EXTRA_TEXT, not plain text).
+            if (text.isEmpty()) {
+                text = item?.intent
+                    ?.getStringExtra(android.content.Intent.EXTRA_TEXT)
+                    ?.trim().orEmpty()
+            }
+            // 3. URI clip.
+            if (text.isEmpty()) {
+                text = item?.uri?.toString()?.trim().orEmpty()
+            }
+            // 4. Last resort: coerce whatever the item holds to text.
+            if (text.isEmpty()) {
+                text = item?.coerceToText(context)?.toString()?.trim().orEmpty()
+            }
+            // 5. If the text is an intent URI or a sentence containing a
+            //    link, pull the YouTube URL out of it.
+            if (text.isNotEmpty() && !com.youssef.naghma.util.isYouTubeUrl(text)) {
+                extractYouTubeUrl(text)?.let { text = it }
+            }
             if (text.isEmpty()) {
                 _error.value = "الحافظة فارغة — انسخ رابط الفيديو أولاً"
                 return
@@ -78,6 +101,13 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
         } catch (_: Exception) {
             _error.value = "تعذّر الوصول إلى الحافظة"
         }
+    }
+
+    private fun extractYouTubeUrl(text: String): String? {
+        val regex = Regex(
+            "https?://(?:www\\.)?(?:youtube\\.com/watch\\?[^\\s\"']*|youtu\\.be/[^\\s\"']*)"
+        )
+        return regex.find(text)?.value
     }
 
     fun clearInput() {
@@ -230,7 +260,7 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
 
     fun checkUpdate() {
         viewModelScope.launch {
-            val info = UpdateChecker.check("1.0.0")
+            val info = UpdateChecker.check(com.youssef.naghma.BuildConfig.VERSION_NAME)
             _updateInfo.value = info
         }
     }
