@@ -66,13 +66,17 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
                 as? android.content.ClipboardManager
             val clip = clipboard?.primaryClip
-            val text = clip?.getItemAt(0)?.text?.toString().orEmpty().trim()
-            if (text.isNotEmpty()) {
-                _urlInput.value = text
-                _error.value = ""
+            val item = clip?.getItemAt(0)
+            val text = (item?.coerceToText(context)?.toString()
+                ?: item?.uri?.toString().orEmpty()).trim()
+            if (text.isEmpty()) {
+                _error.value = "الحافظة فارغة — انسخ رابط الفيديو أولاً"
+                return
             }
+            _urlInput.value = text
+            _error.value = ""
         } catch (_: Exception) {
-            // clipboard unavailable
+            _error.value = "تعذّر الوصول إلى الحافظة"
         }
     }
 
