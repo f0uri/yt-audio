@@ -5,6 +5,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -59,9 +66,20 @@ private fun NaghmaAppContent(
             .fillMaxSize()
             .padding(bottom = 80.dp)
     ) {
-        when (currentTab) {
-            NaghmaTab.HOME -> MainScreen(viewModel = viewModel)
-            NaghmaTab.HISTORY -> HistoryScreen(viewModel = viewModel)
+        AnimatedContent(
+            targetState = currentTab,
+            transitionSpec = {
+                (fadeIn(animationSpec = tween(250)) +
+                    slideInHorizontally(animationSpec = tween(250)) { it / 4 }) togetherWith
+                    (fadeOut(animationSpec = tween(200)) +
+                        slideOutHorizontally(animationSpec = tween(200)) { -it / 4 })
+            },
+            label = "tabTransition"
+        ) { tab ->
+            when (tab) {
+                NaghmaTab.HOME -> MainScreen(viewModel = viewModel)
+                NaghmaTab.HISTORY -> HistoryScreen(viewModel = viewModel)
+            }
         }
 
         BottomTabBar(
