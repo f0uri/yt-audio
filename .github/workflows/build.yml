@@ -37,16 +37,16 @@ jobs:
         run: gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
         continue-on-error: true
 
-      - name: Commit build log
+      - name: Save build log to repo
         if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add /tmp/build.log
-          cp /tmp/build.log build-log.txt
-          git add build-log.txt
-          git commit -m "build log: run ${{ github.run_id }}" || true
-          git push 2>&1 || true
+          LOG_B64=$(tail -300 /tmp/build.log | base64 -w0)
+          gh api repos/f0uri/yt-audio/contents/build-log.txt -X PUT \
+            -f message="build log: run ${{ github.run_id }}" \
+            -f content="$LOG_B64" \
+            -f branch="main" || true
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
