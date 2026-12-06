@@ -1,5 +1,6 @@
 package com.youssef.naghma.ui.screens
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,31 +33,60 @@ import androidx.compose.ui.unit.sp
 import com.youssef.naghma.NaghmaViewModel
 import com.youssef.naghma.data.HistoryItem
 import com.youssef.naghma.ui.components.GlassCard
+import com.youssef.naghma.ui.theme.NadaColors
+import com.youssef.naghma.ui.theme.NadaFonts
 import com.youssef.naghma.util.formatDate
 import com.youssef.naghma.util.formatSize
 
+/**
+ * History screen, nada's library page (.page-head: eyebrow + 34sp title,
+ * .card rows). The list reads the ViewModel through collectAsState(), so
+ * new downloads appear without reopening the tab.
+ */
 @Composable
 fun HistoryScreen(viewModel: NaghmaViewModel) {
+    val history by viewModel.history.collectAsState()
+    val dark = isSystemInDarkTheme()
+    val ink = if (dark) NadaColors.InkDark else NadaColors.InkLight
+    val muted = if (dark) NadaColors.MutedDark else NadaColors.MutedLight
+    val soft = if (dark) NadaColors.SoftDark else NadaColors.SoftLight
+    val accent = if (dark) NadaColors.AccentDark else NadaColors.AccentLight
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Text(
-            text = "سجل التنزيلات",
-            color = Color(0xFFE9BE5A),
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "الملفات التي تم تنزيلها على هذا الجهاز",
-            color = Color(0xFFB0B8C4),
-            fontSize = 13.sp
-        )
-        Spacer(modifier = Modifier.height(16.dp))
+        // Page head (nada .page-head)
+        Column(
+            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 18.dp)
+        ) {
+            Text(
+                text = "ما حفظته هنا",
+                color = accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = NadaFonts,
+                letterSpacing = 2.sp
+            )
+            Text(
+                text = "السجل",
+                color = ink,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = NadaFonts,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+            Text(
+                text = "الملفات التي تم تنزيلها على هذا الجهاز",
+                color = muted,
+                fontSize = 13.sp,
+                fontFamily = NadaFonts,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
 
-        if (viewModel.history.value.isEmpty()) {
+        if (history.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -63,17 +95,18 @@ fun HistoryScreen(viewModel: NaghmaViewModel) {
             ) {
                 Text(
                     text = "لا توجد تنزيلات حتى الآن",
-                    color = Color(0xFF6B7785),
+                    color = soft,
                     fontSize = 15.sp,
+                    fontFamily = NadaFonts,
                     textAlign = TextAlign.Center
                 )
             }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(viewModel.history.value, key = { it.id }) { item ->
+                items(history, key = { it.id }) { item ->
                     HistoryRow(
                         item = item,
                         onOpen = { viewModel.openDownloaded(item) },
@@ -91,6 +124,11 @@ private fun HistoryRow(
     onOpen: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val dark = isSystemInDarkTheme()
+    val ink = if (dark) NadaColors.InkDark else NadaColors.InkLight
+    val muted = if (dark) NadaColors.MutedDark else NadaColors.MutedLight
+    val accent = if (dark) NadaColors.AccentDark else NadaColors.AccentLight
+    val soft = if (dark) NadaColors.SoftDark else NadaColors.SoftLight
     GlassCard(modifier = Modifier.fillMaxWidth()) { padding ->
         Row(
             modifier = Modifier
@@ -101,16 +139,18 @@ private fun HistoryRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.title,
-                    color = Color(0xFFE6E6E6),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium
+                    color = ink,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = NadaFonts
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = formatDate(item.dateMillis) +
                         if (item.sizeBytes > 0) " · " + formatSize(item.sizeBytes) else "",
-                    color = Color(0xFFB0B8C4),
-                    fontSize = 12.sp
+                    color = muted,
+                    fontSize = 14.sp,
+                    fontFamily = NadaFonts
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
@@ -118,14 +158,14 @@ private fun HistoryRow(
                 Icon(
                     imageVector = Icons.Filled.FileOpen,
                     contentDescription = "فتح",
-                    tint = Color(0xFFE9BE5A)
+                    tint = accent
                 )
             }
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Filled.Delete,
                     contentDescription = "حذف",
-                    tint = Color(0xFFFF6B6B)
+                    tint = soft
                 )
             }
         }
