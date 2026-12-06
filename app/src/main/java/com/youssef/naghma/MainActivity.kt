@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,7 @@ import com.youssef.naghma.ui.components.NaghmaTab
 import com.youssef.naghma.ui.screens.HistoryScreen
 import com.youssef.naghma.ui.screens.MainScreen
 import com.youssef.naghma.ui.theme.NaghmaTheme
+import com.youssef.naghma.ui.theme.nadaBackgroundBrush
 
 class MainActivity : ComponentActivity() {
 
@@ -64,6 +66,7 @@ private fun NaghmaAppContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(nadaBackgroundBrush())
             .padding(bottom = 80.dp)
     ) {
         AnimatedContent(
