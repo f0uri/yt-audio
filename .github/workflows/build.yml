@@ -26,8 +26,7 @@ jobs:
       - name: Install Android SDK Platform 37
         run: |
           android --version 2>&1 || true
-          yes | android sdk --licenses > /dev/null 2>&1 || true
-          android sdk "platforms;android-37" "build-tools;37.0.0" 2>&1 | while IFS= read -r line; do
+          android sdk install "platforms/android-37.0" "build-tools/37.0.0" 2>&1 | while IFS= read -r line; do
             echo "::error::$line"
           done
           exit ${PIPESTATUS[0]}
