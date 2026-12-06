@@ -31,7 +31,7 @@ object UpdateChecker {
                 if (version.isEmpty()) return null
                 if (!isNewerVersion(version, currentVersionName)) return null
                 val assetUrl = obj.optJSONArray("assets")?.optJSONObject(0)
-                    ?.optString("browser_download_url", "")
+                    ?.optString("browser_download_url", "") ?: ""
                 if (assetUrl.isBlank()) return null
                 UpdateInfo(versionName = version, downloadUrl = assetUrl)
             }
