@@ -88,7 +88,7 @@ fun BottomTabBar(
 }
 
 @Composable
-private fun TabItem(
+private fun RowScope.TabItem(
     selected: Boolean,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
