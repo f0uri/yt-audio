@@ -11,11 +11,13 @@ import com.youssef.naghma.util.DownloadEngine
 import com.youssef.naghma.util.UpdateChecker
 import com.youssef.naghma.util.formatDate
 import com.youssef.naghma.util.formatSize
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Single ViewModel coordinating extraction, download and history for the app.
@@ -133,7 +135,12 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
         _error.value = ""
         viewModelScope.launch {
             try {
-                val video = DownloadEngine.extractInfo(url)
+                // Extraction does blocking network I/O: it MUST run on
+                // Dispatchers.IO. Running it on the Main dispatcher throws
+                // NetworkOnMainThreadException and every video fails to load.
+                val video = withContext(Dispatchers.IO) {
+                    DownloadEngine.extractInfo(url)
+                }
                 _currentVideo.value = video
             } catch (e: Exception) {
                 _currentVideo.value = null
@@ -260,7 +267,11 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
 
     fun checkUpdate() {
         viewModelScope.launch {
-            val info = UpdateChecker.check(com.youssef.naghma.BuildConfig.VERSION_NAME)
+            // Same main-thread rule: the GitHub API call is blocking I/O,
+            // so it runs on Dispatchers.IO or the check silently never works.
+            val info = withContext(Dispatchers.IO) {
+                UpdateChecker.check(com.youssef.naghma.BuildConfig.VERSION_NAME)
+            }
             _updateInfo.value = info
         }
     }
