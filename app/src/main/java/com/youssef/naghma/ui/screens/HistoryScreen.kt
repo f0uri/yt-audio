@@ -1,6 +1,7 @@
 package com.youssef.naghma.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +58,7 @@ fun LibraryScreen(viewModel: NaghmaViewModel) {
     val sortMode by viewModel.sortMode.collectAsState()
     val playingItem by viewModel.playingItem.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
+    val error by viewModel.error.collectAsState()
 
     val sortLabels = listOf("الأحدث", "الاسم", "الأقدم")
     val filtered = remember(history, query, favOnly, sortMode) {
@@ -132,6 +134,22 @@ fun LibraryScreen(viewModel: NaghmaViewModel) {
                 text = "الترتيب: ${sortLabels[sortMode]}",
                 selected = false,
                 onClick = { viewModel.setSortMode((sortMode + 1) % 3) }
+            )
+        }
+
+        // Playback / file errors must be visible here too (the home screen
+        // is the only other place that shows them).
+        if (error.isNotEmpty()) {
+            Text(
+                text = error,
+                color = IosColors.Accent,
+                fontSize = 15.sp,
+                fontFamily = IosFonts,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+                    .clickable { viewModel.clearError() }
             )
         }
 
