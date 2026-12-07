@@ -32,7 +32,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -109,13 +108,11 @@ private fun RowScope.TabItem(
     showBadge: Boolean,
     onClick: () -> Unit
 ) {
-    val view = LocalView.current
     val tabInteraction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .weight(1f)
             .glassyPress(RoundedCornerShape(16.dp), tabInteraction) {
-                playTapSound(view)
                 onClick()
             }
             .padding(vertical = 8.dp),

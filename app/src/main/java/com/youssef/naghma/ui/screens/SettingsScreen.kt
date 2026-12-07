@@ -51,6 +51,23 @@ fun SettingsScreen(viewModel: NaghmaViewModel) {
             .padding(horizontal = 20.dp)
             .padding(top = 34.dp, bottom = 230.dp)
     ) {
+        // Title, mirroring the home + library tabs: with it, the boxes
+        // start below the title, level with the other tabs, instead of
+        // crowding the top of the screen.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "الإعدادات",
+                fontSize = 34.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = IosFonts,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
         // Update banner (green) when a newer release exists
         if (updateInfo != null) {
             Row(

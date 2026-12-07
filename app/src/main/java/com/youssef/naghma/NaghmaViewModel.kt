@@ -105,6 +105,12 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
     private val _updateInfo = MutableStateFlow<UpdateChecker.UpdateInfo?>(null)
     val updateInfo: StateFlow<UpdateChecker.UpdateInfo?> = _updateInfo.asStateFlow()
 
+    // OTA update download tracking: the DownloadManager id of the
+    // in-progress update APK, and the receiver that installs it from
+    // inside the app as soon as the download finishes.
+    private var updateDownloadId: Long? = null
+    private var updateReceiver: android.content.BroadcastReceiver? = null
+
     private val _checkingUpdate = MutableStateFlow(false)
     val checkingUpdate: StateFlow<Boolean> = _checkingUpdate.asStateFlow()
 
@@ -167,6 +173,7 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         super.onCleared()
+        unregisterUpdateReceiver()
         playerJob?.cancel()
         downloadPollJob?.cancel()
         mediaPlayer?.release()
@@ -762,8 +769,9 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Downloads the newer release APK with DownloadManager, so the user can
-     * install it from the download notification. This is the in-app OTA.
+     * Downloads the newer release APK with DownloadManager, then installs
+     * it from inside the app as soon as the download finishes — the user
+     * never has to open the Downloads folder and install it by hand.
      */
     fun downloadUpdate() {
         val info = _updateInfo.value ?: return
@@ -782,10 +790,52 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
                 .setMimeType("application/vnd.android.package-archive")
             val manager = context.getSystemService(Context.DOWNLOAD_SERVICE)
                 as android.app.DownloadManager
-            manager.enqueue(request)
+            val downloadId = manager.enqueue(request)
+            updateDownloadId = downloadId
             _updateInfo.value = null
+            // Install from inside the app when the download completes.
+            unregisterUpdateReceiver()
+            val receiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context?, intent: android.content.Intent?) {
+                    val doneId = intent?.getLongExtra(
+                        android.app.DownloadManager.EXTRA_DOWNLOAD_ID, -1
+                    ) ?: -1
+                    if (doneId != updateDownloadId) return
+                    unregisterUpdateReceiver()
+                    val uri = manager.getUriForDownloadedFile(doneId) ?: return
+                    val install = android.content.Intent(
+                        android.content.Intent.ACTION_VIEW
+                    ).apply {
+                        setDataAndType(uri, "application/vnd.android.package-archive")
+                        addFlags(
+                            android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }
+                    context.startActivity(install)
+                }
+            }
+            updateReceiver = receiver
+            androidx.core.content.ContextCompat.registerReceiver(
+                context,
+                receiver,
+                android.content.IntentFilter(
+                    android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE
+                ),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            )
         } catch (_: Exception) {
             _error.value = "تعذّر تنزيل التحديث"
+        }
+    }
+
+    private fun unregisterUpdateReceiver() {
+        val receiver = updateReceiver ?: return
+        updateReceiver = null
+        try {
+            context.unregisterReceiver(receiver)
+        } catch (_: Exception) {
+            // Already unregistered.
         }
     }
 }

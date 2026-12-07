@@ -100,18 +100,24 @@ fun Modifier.glassyPress(
         label = "glassPressScale"
     )
     val veil by animateFloatAsState(
-        targetValue = if (pressed) 0.20f else 0f,
+        targetValue = if (pressed) 0.12f else 0f,
         animationSpec = tween(120),
         label = "glassPressVeil"
     )
     return this
         .clip(shape)
-        .background(Color.White.copy(alpha = veil), shape)
+        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = veil), shape)
         .graphicsLayer(scaleX = scale, scaleY = scale)
         .clickable(
             interactionSource = interactionSource,
             indication = null,
-            onClick = onClick
+            onClick = {
+                // The click sound lives here, inside the one shared press
+                // modifier, so every control that uses it sounds — no
+                // call site can forget it (the format option had none).
+                ClickSound.play()
+                onClick()
+            }
         )
 }
 
@@ -134,7 +140,7 @@ fun IosSwitch(
     val switchInteraction = remember { MutableInteractionSource() }
     val switchPressed by switchInteraction.collectIsPressedAsState()
     val switchVeil by animateFloatAsState(
-        targetValue = if (switchPressed) 0.20f else 0f,
+        targetValue = if (switchPressed) 0.12f else 0f,
         animationSpec = tween(120),
         label = "switchVeil"
     )
@@ -143,7 +149,7 @@ fun IosSwitch(
             .size(width = 51.dp, height = 31.dp)
             .clip(CircleShape)
             .background(if (checked) IosColors.On else Color(0x3D767680))
-            .background(Color.White.copy(alpha = switchVeil), CircleShape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = switchVeil), CircleShape)
             .clickable(
                 interactionSource = switchInteraction,
                 indication = null
@@ -173,7 +179,6 @@ fun IosChip(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val view = LocalView.current
     val chipInteraction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
@@ -184,7 +189,6 @@ fun IosChip(
             )
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .glassyPress(CircleShape, chipInteraction) {
-                playTapSound(view)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             },
@@ -211,7 +215,6 @@ fun IosRow(
     trailing: @Composable (RowScope.() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
-    val view = LocalView.current
     val rowInteraction = remember { MutableInteractionSource() }
     Column(modifier = Modifier.fillMaxWidth()) {
         if (showDivider) {
@@ -231,7 +234,6 @@ fun IosRow(
                         RoundedCornerShape(12.dp),
                         rowInteraction
                     ) {
-                        playTapSound(view)
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onClick()
                     } else Modifier
@@ -297,7 +299,7 @@ fun IosCtaButton(
     // Same glass veil as every other control, so the press looks the same
     // here as it does on the chips, rows and icon buttons.
     val veil by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.20f else 0f,
+        targetValue = if (pressed && enabled) 0.12f else 0f,
         animationSpec = tween(120),
         label = "ctaVeil"
     )
@@ -311,7 +313,7 @@ fun IosCtaButton(
                 if (enabled) IosColors.Accent
                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
             )
-            .background(Color.White.copy(alpha = veil), CircleShape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = veil), CircleShape)
             .then(
                 if (enabled) Modifier.clickable(
                     interactionSource = interactionSource,
@@ -401,12 +403,10 @@ fun IosIconButton(
     content: @Composable () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .glassyPress(CircleShape, interactionSource) {
-                playTapSound(view)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             },

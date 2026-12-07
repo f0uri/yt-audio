@@ -49,7 +49,6 @@ import com.youssef.naghma.ui.components.IosIconButton
 import com.youssef.naghma.ui.components.glassyPress
 import com.youssef.naghma.ui.theme.IosColors
 import com.youssef.naghma.ui.theme.IosFonts
-import com.youssef.naghma.util.ClickSound
 import com.youssef.naghma.util.formatDate
 
 /** Library tab, copied from the user's HTML design: search pill, filter chips, rows. */
@@ -176,7 +175,6 @@ fun LibraryScreen(viewModel: NaghmaViewModel) {
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
                     .glassyPress(RoundedCornerShape(8.dp), errorInteraction) {
-                        ClickSound.play()
                         viewModel.clearError()
                     }
             )
