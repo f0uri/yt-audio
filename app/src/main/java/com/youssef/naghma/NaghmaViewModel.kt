@@ -29,6 +29,28 @@ object SettingsStore {
     private const val KEY_MUSIC_FOLDER = "music_folder"
     private const val KEY_NOTIFY = "notify_on_finish"
     private const val KEY_THEME = "theme_override" // "light" | "dark" | null (system)
+    private const val KEY_PENDING_UPDATE_ID = "pending_update_id"
+    private const val KEY_PENDING_UPDATE_VERSION = "pending_update_version"
+
+    // DownloadManager id + version of an update APK that finished
+    // downloading but has not been installed yet. Persisted so the
+    // in-app install button survives the app being closed or killed
+    // while the download runs.
+    fun pendingUpdateId(context: Context): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_PENDING_UPDATE_ID, -1L)
+
+    fun setPendingUpdateId(context: Context, id: Long) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_PENDING_UPDATE_ID, id).apply()
+
+    fun pendingUpdateVersion(context: Context): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_PENDING_UPDATE_VERSION, null)
+
+    fun setPendingUpdateVersion(context: Context, version: String?) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_PENDING_UPDATE_VERSION, version).apply()
 
     fun autoDownload(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -105,6 +127,16 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
     private val _updateInfo = MutableStateFlow<UpdateChecker.UpdateInfo?>(null)
     val updateInfo: StateFlow<UpdateChecker.UpdateInfo?> = _updateInfo.asStateFlow()
 
+    // Message shown in Settings after a manual update check:
+    // "لا يوجد تحديث" when up to date, or the failure reason.
+    private val _updateMessage = MutableStateFlow<String?>(null)
+    val updateMessage: StateFlow<String?> = _updateMessage.asStateFlow()
+
+    // Version of a downloaded update APK that is ready to install
+    // from inside the app (shown as an install button in Settings).
+    private val _pendingInstallVersion = MutableStateFlow<String?>(null)
+    val pendingInstallVersion: StateFlow<String?> = _pendingInstallVersion.asStateFlow()
+
     // OTA update download tracking: the DownloadManager id of the
     // in-progress update APK, and the receiver that installs it from
     // inside the app as soon as the download finishes.
@@ -169,6 +201,63 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
         _darkThemeOverride.value = SettingsStore.themeOverride(context)
         loadHistory()
         checkUpdate()
+        restorePendingUpdate()
+    }
+
+    /**
+     * After an app restart, recover a pending update download: if it
+     * already finished, show the in-app install button; if it is still
+     * running, listen for its completion again; otherwise forget it.
+     * Also forgets the pending state once the update is installed
+     * (the pending version then equals the running version).
+     */
+    private fun restorePendingUpdate() {
+        val id = SettingsStore.pendingUpdateId(context)
+        val version = SettingsStore.pendingUpdateVersion(context)
+        if (id < 0L || version.isNullOrBlank()) return
+        if (version == com.youssef.naghma.BuildConfig.VERSION_NAME) {
+            clearPendingUpdate()
+            return
+        }
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE)
+            as android.app.DownloadManager
+        when (downloadStatus(manager, id)) {
+            android.app.DownloadManager.STATUS_SUCCESSFUL -> {
+                updateDownloadId = id
+                _pendingInstallVersion.value = version
+            }
+            android.app.DownloadManager.STATUS_RUNNING,
+            android.app.DownloadManager.STATUS_PENDING,
+            android.app.DownloadManager.STATUS_PAUSED -> {
+                updateDownloadId = id
+                registerUpdateReceiver()
+            }
+            else -> clearPendingUpdate()
+        }
+    }
+
+    private fun downloadStatus(manager: android.app.DownloadManager, id: Long): Int {
+        return try {
+            val query = android.app.DownloadManager.Query().setFilterById(id)
+            manager.query(query)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    cursor.getInt(
+                        cursor.getColumnIndexOrThrow(
+                            android.app.DownloadManager.COLUMN_STATUS
+                        )
+                    )
+                } else -1
+            } ?: -1
+        } catch (_: Exception) {
+            -1
+        }
+    }
+
+    private fun clearPendingUpdate() {
+        updateDownloadId = null
+        _pendingInstallVersion.value = null
+        SettingsStore.setPendingUpdateId(context, -1L)
+        SettingsStore.setPendingUpdateVersion(context, null)
     }
 
     override fun onCleared() {
@@ -750,16 +839,34 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun checkUpdate() {
+    /**
+     * Checks for a newer release. Only a manual check (the button in
+     * Settings) shows a message: "لا يوجد تحديث" when up to date, or
+     * the failure reason. The automatic check on app start stays silent.
+     */
+    fun checkUpdate(manual: Boolean = false) {
         if (_checkingUpdate.value) return
         _checkingUpdate.value = true
+        _updateMessage.value = null
         viewModelScope.launch {
             // Same main-thread rule: the GitHub API call is blocking I/O,
             // so it runs on Dispatchers.IO or the check silently never works.
-            val info = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 UpdateChecker.check(com.youssef.naghma.BuildConfig.VERSION_NAME)
             }
-            _updateInfo.value = info
+            when (result) {
+                is UpdateChecker.CheckResult.Available -> {
+                    _updateInfo.value = result.info
+                }
+                UpdateChecker.CheckResult.UpToDate -> {
+                    _updateInfo.value = null
+                    if (manual) _updateMessage.value = "لا يوجد تحديث — أنت على أحدث إصدار"
+                }
+                UpdateChecker.CheckResult.Failed -> {
+                    _updateInfo.value = null
+                    if (manual) _updateMessage.value = "تعذّر التحقق من التحديث"
+                }
+            }
             _checkingUpdate.value = false
         }
     }
@@ -772,6 +879,14 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
      * Downloads the newer release APK with DownloadManager, then installs
      * it from inside the app as soon as the download finishes — the user
      * never has to open the Downloads folder and install it by hand.
+     *
+     * The old code only listened with a receiver that lived while the
+     * app process lived: if the app was closed or killed while the
+     * download ran, the receiver died with it and no installer ever
+     * appeared. Now the download is persisted, so a finished download
+     * always surfaces an install button in Settings, even after a
+     * restart — and the receiver is re-registered for downloads that
+     * are still running.
      */
     fun downloadUpdate() {
         val info = _updateInfo.value ?: return
@@ -792,40 +907,92 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
                 as android.app.DownloadManager
             val downloadId = manager.enqueue(request)
             updateDownloadId = downloadId
+            SettingsStore.setPendingUpdateId(context, downloadId)
+            SettingsStore.setPendingUpdateVersion(context, info.versionName)
             _updateInfo.value = null
             // Install from inside the app when the download completes.
-            unregisterUpdateReceiver()
-            val receiver = object : android.content.BroadcastReceiver() {
-                override fun onReceive(c: Context?, intent: android.content.Intent?) {
-                    val doneId = intent?.getLongExtra(
-                        android.app.DownloadManager.EXTRA_DOWNLOAD_ID, -1
-                    ) ?: -1
-                    if (doneId != updateDownloadId) return
-                    unregisterUpdateReceiver()
-                    val uri = manager.getUriForDownloadedFile(doneId) ?: return
-                    val install = android.content.Intent(
-                        android.content.Intent.ACTION_VIEW
-                    ).apply {
-                        setDataAndType(uri, "application/vnd.android.package-archive")
-                        addFlags(
-                            android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
-                                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        )
-                    }
-                    context.startActivity(install)
-                }
-            }
-            updateReceiver = receiver
-            androidx.core.content.ContextCompat.registerReceiver(
-                context,
-                receiver,
-                android.content.IntentFilter(
-                    android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE
-                ),
-                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
-            )
+            registerUpdateReceiver()
         } catch (_: Exception) {
             _error.value = "تعذّر تنزيل التحديث"
+        }
+    }
+
+    private fun registerUpdateReceiver() {
+        // Install from inside the app when the download completes.
+        unregisterUpdateReceiver()
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: android.content.Intent?) {
+                val doneId = intent?.getLongExtra(
+                    android.app.DownloadManager.EXTRA_DOWNLOAD_ID, -1
+                ) ?: -1
+                if (doneId != updateDownloadId) return
+                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE)
+                    as android.app.DownloadManager
+                if (downloadStatus(manager, doneId) !=
+                    android.app.DownloadManager.STATUS_SUCCESSFUL
+                ) {
+                    // Download failed: forget it and say so in Settings.
+                    unregisterUpdateReceiver()
+                    clearPendingUpdate()
+                    _updateMessage.value = "تعذّر تنزيل التحديث"
+                    return
+                }
+                unregisterUpdateReceiver()
+                _pendingInstallVersion.value =
+                    SettingsStore.pendingUpdateVersion(context)
+                // Open the installer from inside the app right away.
+                if (!installUpdateApk(doneId)) {
+                    _updateMessage.value = "تعذّر فتح المثبّت — اضغط تثبيت من الإعدادات"
+                }
+            }
+        }
+        updateReceiver = receiver
+        androidx.core.content.ContextCompat.registerReceiver(
+            context,
+            receiver,
+            android.content.IntentFilter(
+                android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE
+            ),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
+
+    /** Opens the system installer for a downloaded update APK. */
+    private fun installUpdateApk(downloadId: Long): Boolean {
+        return try {
+            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE)
+                as android.app.DownloadManager
+            val uri = manager.getUriForDownloadedFile(downloadId) ?: return false
+            val install = android.content.Intent(
+                android.content.Intent.ACTION_VIEW
+            ).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(
+                    android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            context.startActivity(install)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Install button in Settings: installs the downloaded update APK. */
+    fun installUpdate() {
+        val downloadId = updateDownloadId
+            ?: SettingsStore.pendingUpdateId(context).takeIf { it >= 0L }
+            ?: return
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE)
+            as android.app.DownloadManager
+        if (manager.getUriForDownloadedFile(downloadId) == null) {
+            clearPendingUpdate()
+            _updateMessage.value = "تعذّر العثور على ملف التحديث — جرّب تنزيل التحديث من جديد"
+            return
+        }
+        if (!installUpdateApk(downloadId)) {
+            _updateMessage.value = "تعذّر فتح المثبّت — جرّب تنزيل التحديث من جديد"
         }
     }
 

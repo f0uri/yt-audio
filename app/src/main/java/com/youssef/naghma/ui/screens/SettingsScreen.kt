@@ -43,6 +43,8 @@ fun SettingsScreen(viewModel: NaghmaViewModel) {
     val musicFolder by viewModel.musicFolder.collectAsState()
     val notifyOnFinish by viewModel.notifyOnFinish.collectAsState()
     val checkingUpdate by viewModel.checkingUpdate.collectAsState()
+    val updateMessage by viewModel.updateMessage.collectAsState()
+    val pendingInstallVersion by viewModel.pendingInstallVersion.collectAsState()
 
     Column(
         modifier = Modifier
@@ -109,6 +111,48 @@ fun SettingsScreen(viewModel: NaghmaViewModel) {
             Spacer(modifier = Modifier.height(16.dp))
         }
 
+        // Install banner (green) when an update APK finished downloading:
+        // installs it from inside the app, no trip to the Downloads folder.
+        if (pendingInstallVersion != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(IosColors.On)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Download,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "التحديث $pendingInstallVersion جاهز",
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = IosFonts
+                    )
+                    Text(
+                        text = "اضغط تثبيت باش يتبت من داخل التطبيق.",
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 13.sp,
+                        fontFamily = IosFonts
+                    )
+                }
+                IosChip(
+                    text = "تثبيت",
+                    selected = false,
+                    onClick = viewModel::installUpdate
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
         // Update group
         Column(
             modifier = Modifier
@@ -123,10 +167,21 @@ fun SettingsScreen(viewModel: NaghmaViewModel) {
                     IosChip(
                         text = if (checkingUpdate) "جارٍ التحقق…" else "تحقق من التحديث",
                         selected = false,
-                        onClick = { viewModel.checkUpdate() }
+                        onClick = { viewModel.checkUpdate(manual = true) }
                     )
                 }
             )
+            // Result of a manual check: "لا يوجد تحديث" or the failure reason.
+            val message = updateMessage
+            if (message != null) {
+                Text(
+                    text = message,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    fontSize = 14.sp,
+                    fontFamily = IosFonts,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
