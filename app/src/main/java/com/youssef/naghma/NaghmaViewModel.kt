@@ -143,6 +143,13 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
     private val _playProgress = MutableStateFlow(0f)
     val playProgress: StateFlow<Float> = _playProgress.asStateFlow()
 
+    // Pre-download preview (streams the audio URL, no file saved yet)
+    private val _previewPlaying = MutableStateFlow(false)
+    val previewPlaying: StateFlow<Boolean> = _previewPlaying.asStateFlow()
+
+    private val _previewTitle = MutableStateFlow<String?>(null)
+    val previewTitle: StateFlow<String?> = _previewTitle.asStateFlow()
+
     private var mediaPlayer: MediaPlayer? = null
     private var playerJob: Job? = null
     private var downloadPollJob: Job? = null
@@ -261,6 +268,7 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearInput() {
+        stopPreview()
         _urlInput.value = ""
         _currentVideo.value = null
         _error.value = ""
@@ -279,6 +287,7 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
             _error.value = "الرابط غير صحيح، تأكد أنه رابط فيديو يوتيوب"
             return
         }
+        stopPreview()
         _loading.value = true
         _error.value = ""
         viewModelScope.launch {
@@ -310,6 +319,7 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         try {
+            stopPreview()
             val id = DownloadEngine.startDownload(
                 context, video, _musicFolder.value
             )
@@ -401,6 +411,74 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Mini player ----
 
+    /**
+     * Streams the loaded video's audio so the user can listen BEFORE
+     * downloading. No file is saved. Uses prepareAsync because the source
+     * is a network stream.
+     */
+    fun playPreview() {
+        val video = _currentVideo.value ?: return
+        // Same video, already prepared: just resume.
+        if (_previewTitle.value == video.title && mediaPlayer != null) {
+            togglePreview()
+            return
+        }
+        try {
+            stopPlaybackInternal()
+            _previewTitle.value = video.title
+            _previewPlaying.value = false
+            _playProgress.value = 0f
+            val player = MediaPlayer().apply {
+                setDataSource(video.audioUrl)
+                setOnPreparedListener {
+                    it.start()
+                    _previewPlaying.value = true
+                    pollPlayerProgress()
+                }
+                setOnCompletionListener {
+                    _previewPlaying.value = false
+                    _isPlaying.value = false
+                    _playProgress.value = 0f
+                }
+                setOnErrorListener { _, _, _ ->
+                    _previewPlaying.value = false
+                    _error.value = "تعذّر تشغيل المعاينة"
+                    true
+                }
+                prepareAsync()
+            }
+            mediaPlayer = player
+        } catch (_: Exception) {
+            _previewPlaying.value = false
+            _previewTitle.value = null
+            _error.value = "تعذّر تشغيل المعاينة"
+        }
+    }
+
+    fun togglePreview() {
+        val player = mediaPlayer ?: return
+        if (_previewTitle.value == null) return
+        try {
+            if (player.isPlaying) {
+                player.pause()
+                _previewPlaying.value = false
+            } else {
+                player.start()
+                _previewPlaying.value = true
+            }
+        } catch (_: Exception) {
+            _previewPlaying.value = false
+        }
+    }
+
+    fun stopPreview() {
+        if (_previewTitle.value == null && mediaPlayer == null) return
+        stopPlaybackInternal()
+        _previewTitle.value = null
+        _previewPlaying.value = false
+        _playProgress.value = 0f
+    }
+
     fun playItem(item: HistoryItem) {
         if (_playingItem.value?.id == item.id) {
             togglePlayPause()
@@ -413,11 +491,14 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
             stopPlaybackInternal()
+            _previewTitle.value = null
+            _previewPlaying.value = false
             val player = MediaPlayer().apply {
                 setDataSource(file.absolutePath)
                 prepare()
                 setOnCompletionListener {
                     _isPlaying.value = false
+                    _previewPlaying.value = false
                     _playProgress.value = 0f
                 }
                 start()
@@ -479,8 +560,9 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
                         _playProgress.value =
                             (player.currentPosition.toFloat() / duration).coerceIn(0f, 1f)
                     }
-                    if (!player.isPlaying && _isPlaying.value) {
+                    if (!player.isPlaying && (_isPlaying.value || _previewPlaying.value)) {
                         _isPlaying.value = false
+                        _previewPlaying.value = false
                     }
                 } catch (_: Exception) {
                     return@launch
