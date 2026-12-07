@@ -2,6 +2,7 @@ package com.youssef.naghma
 
 import android.app.Application
 import android.content.Context
+import android.media.MediaPlayer
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.youssef.naghma.data.HistoryItem
@@ -12,12 +13,63 @@ import com.youssef.naghma.util.UpdateChecker
 import com.youssef.naghma.util.formatDate
 import com.youssef.naghma.util.formatSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Small settings store (SharedPreferences), for the Settings tab. */
+object SettingsStore {
+    private const val PREFS = "naghma_settings"
+    private const val KEY_AUTO_DOWNLOAD = "auto_download"
+    private const val KEY_MUSIC_FOLDER = "music_folder"
+    private const val KEY_NOTIFY = "notify_on_finish"
+    private const val KEY_THEME = "theme_override" // "light" | "dark" | null (system)
+
+    fun autoDownload(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_AUTO_DOWNLOAD, false)
+
+    fun setAutoDownload(context: Context, value: Boolean) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_AUTO_DOWNLOAD, value).apply()
+
+    fun musicFolder(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_MUSIC_FOLDER, false)
+
+    fun setMusicFolder(context: Context, value: Boolean) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_MUSIC_FOLDER, value).apply()
+
+    fun notifyOnFinish(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_NOTIFY, true)
+
+    fun setNotifyOnFinish(context: Context, value: Boolean) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_NOTIFY, value).apply()
+
+    /** null = follow system, true = dark, false = light. */
+    fun themeOverride(context: Context): Boolean? {
+        val v = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_THEME, null)
+        return when (v) {
+            "dark" -> true
+            "light" -> false
+            else -> null
+        }
+    }
+
+    fun setThemeOverride(context: Context, dark: Boolean?) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_THEME, if (dark == null) null else if (dark) "dark" else "light")
+            .apply()
+}
 
 /**
  * Single ViewModel coordinating extraction, download and history for the app.
@@ -53,9 +105,105 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
     private val _updateInfo = MutableStateFlow<UpdateChecker.UpdateInfo?>(null)
     val updateInfo: StateFlow<UpdateChecker.UpdateInfo?> = _updateInfo.asStateFlow()
 
+    private val _checkingUpdate = MutableStateFlow(false)
+    val checkingUpdate: StateFlow<Boolean> = _checkingUpdate.asStateFlow()
+
+    // Settings
+    private val _autoDownload = MutableStateFlow(false)
+    val autoDownload: StateFlow<Boolean> = _autoDownload.asStateFlow()
+
+    private val _musicFolder = MutableStateFlow(false)
+    val musicFolder: StateFlow<Boolean> = _musicFolder.asStateFlow()
+
+    private val _notifyOnFinish = MutableStateFlow(true)
+    val notifyOnFinish: StateFlow<Boolean> = _notifyOnFinish.asStateFlow()
+
+    /** null = follow system, true = dark, false = light. */
+    private val _darkThemeOverride = MutableStateFlow<Boolean?>(null)
+    val darkThemeOverride: StateFlow<Boolean?> = _darkThemeOverride.asStateFlow()
+
+    // Library filters
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _favOnly = MutableStateFlow(false)
+    val favOnly: StateFlow<Boolean> = _favOnly.asStateFlow()
+
+    /** 0 = newest, 1 = name, 2 = oldest. */
+    private val _sortMode = MutableStateFlow(0)
+    val sortMode: StateFlow<Int> = _sortMode.asStateFlow()
+
+    // Mini player
+    private val _playingItem = MutableStateFlow<HistoryItem?>(null)
+    val playingItem: StateFlow<HistoryItem?> = _playingItem.asStateFlow()
+
+    private val _isPlaying = MutableStateFlow(false)
+    val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+
+    private val _playProgress = MutableStateFlow(0f)
+    val playProgress: StateFlow<Float> = _playProgress.asStateFlow()
+
+    private var mediaPlayer: MediaPlayer? = null
+    private var playerJob: Job? = null
+    private var downloadPollJob: Job? = null
+    private var currentDownloadId: Long = -1L
+
     init {
+        _autoDownload.value = SettingsStore.autoDownload(context)
+        _musicFolder.value = SettingsStore.musicFolder(context)
+        _notifyOnFinish.value = SettingsStore.notifyOnFinish(context)
+        _darkThemeOverride.value = SettingsStore.themeOverride(context)
         loadHistory()
         checkUpdate()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        playerJob?.cancel()
+        downloadPollJob?.cancel()
+        mediaPlayer?.release()
+        mediaPlayer = null
+    }
+
+    fun setAutoDownload(value: Boolean) {
+        _autoDownload.value = value
+        SettingsStore.setAutoDownload(context, value)
+    }
+
+    fun setMusicFolder(value: Boolean) {
+        _musicFolder.value = value
+        SettingsStore.setMusicFolder(context, value)
+    }
+
+    fun setNotifyOnFinish(value: Boolean) {
+        _notifyOnFinish.value = value
+        SettingsStore.setNotifyOnFinish(context, value)
+    }
+
+    fun setThemeOverride(dark: Boolean?) {
+        _darkThemeOverride.value = dark
+        SettingsStore.setThemeOverride(context, dark)
+    }
+
+    fun setSearchQuery(value: String) {
+        _searchQuery.value = value
+    }
+
+    fun setFavOnly(value: Boolean) {
+        _favOnly.value = value
+    }
+
+    fun setSortMode(value: Int) {
+        _sortMode.value = value
+    }
+
+    fun toggleFavorite(id: Long) {
+        _history.update { list ->
+            list.map { if (it.id == id) it.copy(favorite = !it.favorite) else it }
+        }
+        viewModelScope.launch {
+            HistoryStore.save(context, _history.value)
+        }
     }
 
     fun setUrl(text: String) {
@@ -152,7 +300,8 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Starts the download for the currently loaded video.
+     * Starts the download for the currently loaded video, then polls
+     * DownloadManager for real progress.
      */
     fun startDownload() {
         val video = _currentVideo.value
@@ -161,15 +310,88 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         try {
-            DownloadEngine.startDownload(context, video)
+            val id = DownloadEngine.startDownload(
+                context, video, _musicFolder.value
+            )
+            currentDownloadId = id
             _downloadStarted.value = true
             _progress.value = 0
             _downloading.value = true
             addHistory(video.title, DownloadEngine.fileNameFor(video.title))
+            pollDownloadProgress(id)
         } catch (e: Exception) {
             _downloading.value = false
             _error.value = "تعذّر بدء التنزيل، حاول مرة أخرى"
         }
+    }
+
+    private fun pollDownloadProgress(id: Long) {
+        downloadPollJob?.cancel()
+        downloadPollJob = viewModelScope.launch {
+            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE)
+                as android.app.DownloadManager
+            while (true) {
+                delay(500)
+                try {
+                    val query = android.app.DownloadManager.Query()
+                        .setFilterById(id)
+                    manager.query(query).use { cursor ->
+                        if (!cursor.moveToFirst()) {
+                            _downloading.value = false
+                            return@launch
+                        }
+                        val status = cursor.getInt(
+                            cursor.getColumnIndexOrThrow(
+                                android.app.DownloadManager.COLUMN_STATUS
+                            )
+                        )
+                        val done = cursor.getLong(
+                            cursor.getColumnIndexOrThrow(
+                                android.app.DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR
+                            )
+                        )
+                        val total = cursor.getLong(
+                            cursor.getColumnIndexOrThrow(
+                                android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES
+                            )
+                        )
+                        if (total > 0) {
+                            _progress.value = ((done * 100) / total).toInt()
+                                .coerceIn(0, 100)
+                        }
+                        when (status) {
+                            android.app.DownloadManager.STATUS_SUCCESSFUL -> {
+                                _progress.value = 100
+                                _downloading.value = false
+                                return@launch
+                            }
+                            android.app.DownloadManager.STATUS_FAILED -> {
+                                _downloading.value = false
+                                _error.value = "فشل التنزيل، حاول مرة أخرى"
+                                return@launch
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    return@launch
+                }
+            }
+        }
+    }
+
+    fun cancelDownload() {
+        try {
+            if (currentDownloadId >= 0) {
+                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE)
+                    as android.app.DownloadManager
+                manager.remove(currentDownloadId)
+            }
+        } catch (_: Exception) {
+        }
+        downloadPollJob?.cancel()
+        _downloading.value = false
+        _downloadStarted.value = false
+        _progress.value = 0
     }
 
     fun dismissDownloaded() {
@@ -177,11 +399,100 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
         _downloadStarted.value = false
     }
 
+    // ---- Mini player ----
+
+    fun playItem(item: HistoryItem) {
+        if (_playingItem.value?.id == item.id) {
+            togglePlayPause()
+            return
+        }
+        try {
+            val file = com.youssef.naghma.util.resolveHistoryFile(context, item.filePath)
+            if (!file.exists()) {
+                _error.value = "تعذّر العثور على الملف"
+                return
+            }
+            stopPlaybackInternal()
+            val player = MediaPlayer().apply {
+                setDataSource(file.absolutePath)
+                prepare()
+                setOnCompletionListener {
+                    _isPlaying.value = false
+                    _playProgress.value = 0f
+                }
+                start()
+            }
+            mediaPlayer = player
+            _playingItem.value = item
+            _isPlaying.value = true
+            _playProgress.value = 0f
+            pollPlayerProgress()
+        } catch (_: Exception) {
+            _error.value = "تعذّر تشغيل الملف"
+        }
+    }
+
+    fun togglePlayPause() {
+        val player = mediaPlayer ?: return
+        try {
+            if (player.isPlaying) {
+                player.pause()
+                _isPlaying.value = false
+            } else {
+                player.start()
+                _isPlaying.value = true
+            }
+        } catch (_: Exception) {
+            _isPlaying.value = false
+        }
+    }
+
+    fun stopPlayback() {
+        stopPlaybackInternal()
+        _playingItem.value = null
+        _isPlaying.value = false
+        _playProgress.value = 0f
+    }
+
+    private fun stopPlaybackInternal() {
+        playerJob?.cancel()
+        try {
+            mediaPlayer?.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            mediaPlayer?.release()
+        } catch (_: Exception) {
+        }
+        mediaPlayer = null
+    }
+
+    private fun pollPlayerProgress() {
+        playerJob?.cancel()
+        playerJob = viewModelScope.launch {
+            while (true) {
+                delay(500)
+                val player = mediaPlayer ?: return@launch
+                try {
+                    val duration = player.duration
+                    if (duration > 0) {
+                        _playProgress.value =
+                            (player.currentPosition.toFloat() / duration).coerceIn(0f, 1f)
+                    }
+                    if (!player.isPlaying && _isPlaying.value) {
+                        _isPlaying.value = false
+                    }
+                } catch (_: Exception) {
+                    return@launch
+                }
+            }
+        }
+    }
+
     private fun addHistory(title: String, fileName: String) {
         val now = System.currentTimeMillis()
-        val downloadsDir = android.os.Environment.getExternalStorageDirectory().absolutePath +
-            java.io.File.separator + android.os.Environment.DIRECTORY_DOWNLOADS
-        val filePath = "file://" + downloadsDir + java.io.File.separator + fileName
+        val dir = DownloadEngine.downloadsDir(_musicFolder.value).absolutePath
+        val filePath = "file://" + dir + java.io.File.separator + fileName
         val item = HistoryItem(
             id = now,
             title = title,
@@ -241,7 +552,7 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
             context,
             android.net.Uri.parse(
                 "file://" +
-                    com.youssef.naghma.util.DownloadEngine.downloadsDir().absolutePath + "/" +
+                    com.youssef.naghma.util.DownloadEngine.downloadsDir(_musicFolder.value).absolutePath + "/" +
                     fileName
             ).toString()
         )
@@ -266,6 +577,8 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun checkUpdate() {
+        if (_checkingUpdate.value) return
+        _checkingUpdate.value = true
         viewModelScope.launch {
             // Same main-thread rule: the GitHub API call is blocking I/O,
             // so it runs on Dispatchers.IO or the check silently never works.
@@ -273,6 +586,7 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
                 UpdateChecker.check(com.youssef.naghma.BuildConfig.VERSION_NAME)
             }
             _updateInfo.value = info
+            _checkingUpdate.value = false
         }
     }
 
