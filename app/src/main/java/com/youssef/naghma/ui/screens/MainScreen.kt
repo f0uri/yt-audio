@@ -96,6 +96,9 @@ fun MainScreen(
     val autoDownload by viewModel.autoDownload.collectAsState()
     var showFormatSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
+    // Local copy: `currentVideo` is a delegated property (collectAsState) and
+    // cannot be smart-cast, so capture it once and use `video` everywhere.
+    val video = currentVideo
 
     // Auto-fetch info when a valid URL appears (HTML debounces input by 350ms).
     var lastAutoLoadedUrl by remember { mutableStateOf("") }
@@ -239,13 +242,14 @@ fun MainScreen(
                     .size(artSize)
                     .graphicsLayer(scaleX = artScale, scaleY = artScale)
                     .clip(RoundedCornerShape(30.dp))
-                    .background(
-                        if (currentVideo != null) hueGradient(currentVideo.title)
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                    .then(
+                        if (video != null) Modifier.background(hueGradient(video.title))
+                        else Modifier.background(
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                        )
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                val video = currentVideo
                 if (video != null && video.thumbnailUrl.isNotEmpty()) {
                     AsyncImage(
                         model = video.thumbnailUrl,
@@ -347,7 +351,7 @@ fun MainScreen(
         )
 
         // Queue (current download)
-        if (downloading && currentVideo != null) {
+        if (downloading && video != null) {
             IosSectionHeader("قيد التنزيل")
             Column(
                 modifier = Modifier
@@ -358,14 +362,14 @@ fun MainScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CoverArt(
-                        title = currentVideo.title,
-                        thumbnailUrl = currentVideo.thumbnailUrl,
+                        title = video.title,
+                        thumbnailUrl = video.thumbnailUrl,
                         size = 56.dp
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = currentVideo.title,
+                            text = video.title,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Medium,
                             fontFamily = IosFonts,
