@@ -154,6 +154,7 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
     private var playerJob: Job? = null
     private var downloadPollJob: Job? = null
     private var currentDownloadId: Long = -1L
+    private var pendingHistoryId: Long = -1L
 
     init {
         _autoDownload.value = SettingsStore.autoDownload(context)
@@ -211,6 +212,10 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             HistoryStore.save(context, _history.value)
         }
+    }
+
+    fun clearError() {
+        _error.value = ""
     }
 
     fun setUrl(text: String) {
@@ -320,14 +325,19 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
         }
         try {
             stopPreview()
+            val musicFolder = _musicFolder.value
             val id = DownloadEngine.startDownload(
-                context, video, _musicFolder.value
+                context, video, musicFolder
             )
             currentDownloadId = id
             _downloadStarted.value = true
             _progress.value = 0
             _downloading.value = true
-            addHistory(video.title, DownloadEngine.fileNameFor(video.title))
+            // History is added now so the item shows at once; if the
+            // download fails, the poll below removes it again.
+            pendingHistoryId = addHistory(
+                video.title, DownloadEngine.fileNameFor(video.title), musicFolder
+            )
             pollDownloadProgress(id)
         } catch (e: Exception) {
             _downloading.value = false
@@ -373,10 +383,27 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
                             android.app.DownloadManager.STATUS_SUCCESSFUL -> {
                                 _progress.value = 100
                                 _downloading.value = false
+                                // Record the real file size on the entry.
+                                val entryId = pendingHistoryId
+                                if (entryId >= 0 && total > 0) {
+                                    _history.update { list ->
+                                        list.map {
+                                            if (it.id == entryId) it.copy(sizeBytes = total)
+                                            else it
+                                        }
+                                    }
+                                    viewModelScope.launch {
+                                        HistoryStore.save(context, _history.value)
+                                    }
+                                }
                                 return@launch
                             }
                             android.app.DownloadManager.STATUS_FAILED -> {
                                 _downloading.value = false
+                                // The file never arrived: drop the entry so
+                                // the library never shows a dead item.
+                                val entryId = pendingHistoryId
+                                if (entryId >= 0) deleteHistory(entryId)
                                 _error.value = "فشل التنزيل، حاول مرة أخرى"
                                 return@launch
                             }
@@ -484,30 +511,39 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
             togglePlayPause()
             return
         }
+        // The stored path may point at the wrong folder (setting changed
+        // after the download) — the resolver searches both public folders.
+        val file = com.youssef.naghma.util.resolveHistoryFile(context, item.filePath)
+        if (!file.exists()) {
+            _error.value = "تعذّر العثور على الملف"
+            return
+        }
         try {
-            val file = com.youssef.naghma.util.resolveHistoryFile(context, item.filePath)
-            if (!file.exists()) {
-                _error.value = "تعذّر العثور على الملف"
-                return
-            }
             stopPlaybackInternal()
             _previewTitle.value = null
             _previewPlaying.value = false
+            _playProgress.value = 0f
             val player = MediaPlayer().apply {
                 setDataSource(file.absolutePath)
-                prepare()
+                setOnPreparedListener {
+                    it.start()
+                    _playingItem.value = item
+                    _isPlaying.value = true
+                    pollPlayerProgress()
+                }
                 setOnCompletionListener {
                     _isPlaying.value = false
                     _previewPlaying.value = false
                     _playProgress.value = 0f
                 }
-                start()
+                setOnErrorListener { _, _, _ ->
+                    _isPlaying.value = false
+                    _error.value = "تعذّر تشغيل الملف"
+                    true
+                }
+                prepareAsync()
             }
             mediaPlayer = player
-            _playingItem.value = item
-            _isPlaying.value = true
-            _playProgress.value = 0f
-            pollPlayerProgress()
         } catch (_: Exception) {
             _error.value = "تعذّر تشغيل الملف"
         }
@@ -571,9 +607,9 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun addHistory(title: String, fileName: String) {
+    private fun addHistory(title: String, fileName: String, musicFolder: Boolean): Long {
         val now = System.currentTimeMillis()
-        val dir = DownloadEngine.downloadsDir(_musicFolder.value).absolutePath
+        val dir = DownloadEngine.downloadsDir(musicFolder).absolutePath
         val filePath = "file://" + dir + java.io.File.separator + fileName
         val item = HistoryItem(
             id = now,
@@ -589,6 +625,7 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             HistoryStore.save(context, _history.value)
         }
+        return now
     }
 
     fun loadHistory() {
