@@ -83,19 +83,45 @@ fun isNewerVersion(release: String, current: String): Boolean {
 }
 
 /**
- * Resolves the on-disk file for a stored history path, handling the
- * scoped DownloadManager file:/// pattern used by the provider.
+ * Resolves the on-disk file for a stored history path.
+ *
+ * The stored path is usually a file:// URI into the public Downloads or
+ * Music folder, but older entries (or a folder setting changed after the
+ * download) may point at the wrong folder, and DownloadManager renames a
+ * duplicate download (name-1.m4a / name (1).m4a). So: try the stored path
+ * first, then the same file name in both public folders (plus the renamed
+ * variants), then the app-private downloads dir. Returns the first existing
+ * file, or the stored path itself when nothing exists (so the caller can
+ * report "file not found" instead of crashing).
  */
 fun resolveHistoryFile(context: Context, filePath: String): File {
+    val candidates = mutableListOf<File>()
     val uri = Uri.parse(filePath)
-    return if (uri.scheme == "file") {
-        File(uri.path ?: "")
-    } else {
-        File(
-            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-            filePath.substringAfterLast('/')
-        )
+    if (uri.scheme == "file" && !uri.path.isNullOrEmpty()) {
+        candidates += File(uri.path!!)
+    } else if (filePath.startsWith("/")) {
+        candidates += File(filePath)
     }
+    val name = filePath.substringAfterLast('/')
+    if (name.isNotEmpty()) {
+        val publicRoot = Environment.getExternalStorageDirectory()
+        candidates += File(publicRoot, "${Environment.DIRECTORY_DOWNLOADS}/$name")
+        candidates += File(publicRoot, "${Environment.DIRECTORY_MUSIC}/$name")
+        // DownloadManager duplicate renames.
+        val base = name.substringBeforeLast('.')
+        val ext = name.substringAfterLast('.', "")
+        for (suffix in listOf("-1", " (1)", "_1")) {
+            val alt = if (ext.isNotEmpty()) "$base$suffix.$ext" else "$base$suffix"
+            candidates += File(publicRoot, "${Environment.DIRECTORY_DOWNLOADS}/$alt")
+            candidates += File(publicRoot, "${Environment.DIRECTORY_MUSIC}/$alt")
+        }
+        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.let {
+            candidates += File(it, name)
+        }
+    }
+    return candidates.firstOrNull { it.exists() }
+        ?: candidates.firstOrNull()
+        ?: File(name)
 }
 
 /**
