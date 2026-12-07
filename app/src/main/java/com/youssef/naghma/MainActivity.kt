@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,12 +45,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.youssef.naghma.data.HistoryItem
 import com.youssef.naghma.ui.components.BottomTabBar
 import com.youssef.naghma.ui.components.CoverArt
 import com.youssef.naghma.ui.components.IosIconButton
@@ -75,12 +77,17 @@ class MainActivity : ComponentActivity() {
             val viewModel: NaghmaViewModel = viewModel()
             val themeOverride by viewModel.darkThemeOverride.collectAsState()
             val darkTheme = themeOverride ?: isSystemInDarkTheme()
-            NaghmaTheme(darkTheme = darkTheme) {
-                NaghmaAppContent(
-                    sharedText = sharedText,
-                    viewModel = viewModel,
-                    darkTheme = darkTheme
-                )
+            // The whole UI is Arabic: force right-to-left layout even when
+            // the phone's system language is not Arabic, otherwise every
+            // row renders flipped (labels left, switches right).
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                NaghmaTheme(darkTheme = darkTheme) {
+                    NaghmaAppContent(
+                        sharedText = sharedText,
+                        viewModel = viewModel,
+                        darkTheme = darkTheme
+                    )
+                }
             }
         }
     }
@@ -96,6 +103,8 @@ private fun NaghmaAppContent(
     val updateInfo by viewModel.updateInfo.collectAsState()
     val playingItem by viewModel.playingItem.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
+    val previewTitle by viewModel.previewTitle.collectAsState()
+    val previewPlaying by viewModel.previewPlaying.collectAsState()
     val playProgress by viewModel.playProgress.collectAsState()
 
     // Seed the URL field when a link was shared into the app.
@@ -130,15 +139,21 @@ private fun NaghmaAppContent(
             }
         }
 
-        // Mini player, floating above the tab bar (HTML .mini).
+        // Mini player, floating above the tab bar (HTML .mini). Shows for a
+        // library file and for the pre-download preview alike.
         val item = playingItem
-        if (item != null) {
+        val miniTitle = item?.title ?: previewTitle
+        if (miniTitle != null) {
+            val previewActive = item == null
             MiniPlayerBar(
-                item = item,
-                isPlaying = isPlaying,
+                title = miniTitle,
+                subtitle = if (previewActive) "استمع قبل التنزيل" else "M4A",
+                isPlaying = if (previewActive) previewPlaying else isPlaying,
                 progress = playProgress,
-                onToggle = viewModel::togglePlayPause,
-                onClose = viewModel::stopPlayback,
+                onToggle = if (previewActive) viewModel::togglePreview
+                    else viewModel::togglePlayPause,
+                onClose = if (previewActive) viewModel::stopPreview
+                    else viewModel::stopPlayback,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = 16.dp)
@@ -160,7 +175,8 @@ private fun NaghmaAppContent(
 /** Floating mini player (HTML .mini): cover, title, play/pause, progress. */
 @Composable
 private fun MiniPlayerBar(
-    item: HistoryItem,
+    title: String,
+    subtitle: String,
     isPlaying: Boolean,
     progress: Float,
     onToggle: () -> Unit,
@@ -177,11 +193,11 @@ private fun MiniPlayerBar(
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CoverArt(title = item.title, thumbnailUrl = "", size = 44.dp, corner = 12.dp)
+                CoverArt(title = title, thumbnailUrl = "", size = 44.dp, corner = 12.dp)
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.title,
+                        text = title,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
                         fontFamily = IosFonts,
@@ -189,7 +205,7 @@ private fun MiniPlayerBar(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "M4A",
+                        text = subtitle,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         fontFamily = IosFonts
