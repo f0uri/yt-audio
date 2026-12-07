@@ -62,15 +62,20 @@ object DownloadEngine {
     }
 
     /**
-     * Queues an m4a audio download into the Downloads folder.
-     * Returns the DownloadManager enqueue id.
+     * Queues an m4a audio download into the Downloads folder (or the Music
+     * folder when [musicFolder] is on). Returns the DownloadManager enqueue id.
      */
-    fun startDownload(context: Context, video: VideoInfo): Long {
+    fun startDownload(context: Context, video: VideoInfo, musicFolder: Boolean = false): Long {
         val fileName = sanitizeFileName(video.title) + ".m4a"
+        val dir = if (musicFolder) {
+            Environment.DIRECTORY_MUSIC
+        } else {
+            Environment.DIRECTORY_DOWNLOADS
+        }
         val request = DownloadManager.Request(Uri.parse(video.audioUrl)).apply {
             setTitle(video.title)
             setDestinationInExternalPublicDir(
-                Environment.DIRECTORY_DOWNLOADS,
+                dir,
                 fileName
             )
             setMimeType("audio/mp4")
@@ -82,6 +87,10 @@ object DownloadEngine {
 
     fun fileNameFor(title: String): String = sanitizeFileName(title) + ".m4a"
 
-    fun downloadsDir(): File =
-        File(Environment.getExternalStorageDirectory(), Environment.DIRECTORY_DOWNLOADS)
+    fun downloadsDir(musicFolder: Boolean = false): File =
+        File(
+            Environment.getExternalStorageDirectory(),
+            if (musicFolder) Environment.DIRECTORY_MUSIC
+            else Environment.DIRECTORY_DOWNLOADS
+        )
 }
