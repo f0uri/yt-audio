@@ -1,27 +1,26 @@
 package com.youssef.naghma.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,60 +29,73 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.youssef.naghma.ui.theme.NadaColors
-import com.youssef.naghma.ui.theme.NadaFonts
+import com.youssef.naghma.ui.theme.IosColors
+import com.youssef.naghma.ui.theme.IosFonts
 
-enum class NaghmaTab(val label: String) {
-    HOME("الرئيسية"),
-    HISTORY("السجل")
-}
+/** The three tabs of the app, matching the HTML's bottom bar. */
+enum class NaghmaTab { HOME, LIBRARY, SETTINGS }
 
 /**
- * nada's .tabbar: glass pill, 26dp radius, 6dp padding, icon 22dp +
- * 10.5sp label per tab; active tab gets accent-d text on a chip bg.
+ * Floating glass pill tab bar (HTML .bar): translucent material, 3 tabs,
+ * sliding fill thumb, active tab in red. Soft haptic on every tap.
  */
 @Composable
 fun BottomTabBar(
     current: NaghmaTab,
+    hasUpdate: Boolean,
     onTabSelected: (NaghmaTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val dark = isSystemInDarkTheme()
-    val bg = if (dark) NadaColors.GlassDark else NadaColors.GlassLight
-    val line = if (dark) NadaColors.LineDark else NadaColors.LineLight
-    val shape = RoundedCornerShape(26.dp)
-    Box(modifier = modifier.fillMaxWidth()) {
-        Row(
+    val haptic = LocalHapticFeedback.current
+    val tabs = listOf(
+        Triple(NaghmaTab.HOME, Icons.Filled.Download, "تنزيل"),
+        Triple(NaghmaTab.LIBRARY, Icons.Filled.MusicNote, "المكتبة"),
+        Triple(NaghmaTab.SETTINGS, Icons.Filled.Settings, "الإعدادات")
+    )
+    val selectedIndex = tabs.indexOfFirst { it.first == current }.coerceAtLeast(0)
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(10.dp, CircleShape)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+            .padding(5.dp)
+    ) {
+        // Thumb: one third of the inner width; in RTL it slides left.
+        val thumbWidth = (maxWidth - 10.dp) / 3
+        val thumbX by animateDpAsState(
+            targetValue = thumbWidth * -selectedIndex.toFloat(),
+            animationSpec = spring(stiffness = 300f, dampingRatio = 0.8f),
+            label = "tabThumb"
+        )
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .shadow(10.dp, shape, spotColor = Color(0x125A3C28))
-                .clip(shape)
-                .background(bg)
-                .border(1.dp, line, shape)
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TabItem(
-                selected = current == NaghmaTab.HOME,
-                icon = Icons.Filled.Home,
-                label = NaghmaTab.HOME.label,
-                onClick = { onTabSelected(NaghmaTab.HOME) }
-            )
-            TabItem(
-                selected = current == NaghmaTab.HISTORY,
-                icon = Icons.Filled.History,
-                label = NaghmaTab.HISTORY.label,
-                onClick = { onTabSelected(NaghmaTab.HISTORY) }
-            )
+                .align(Alignment.CenterStart)
+                .offset(x = thumbX)
+                .size(width = thumbWidth, height = 52.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+        )
+        Row(modifier = Modifier.fillMaxWidth()) {
+            tabs.forEach { (tab, icon, label) ->
+                TabItem(
+                    selected = tab == current,
+                    icon = icon,
+                    label = label,
+                    showBadge = tab == NaghmaTab.SETTINGS && hasUpdate,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onTabSelected(tab)
+                    }
+                )
+            }
         }
     }
 }
@@ -91,54 +103,49 @@ fun BottomTabBar(
 @Composable
 private fun RowScope.TabItem(
     selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
+    showBadge: Boolean,
     onClick: () -> Unit
 ) {
-    val dark = isSystemInDarkTheme()
-    val haptic = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(stiffness = 500f, dampingRatio = 0.65f),
-        label = "tabScale"
-    )
-    val soft = if (dark) NadaColors.SoftDark else NadaColors.SoftLight
-    val accentD = if (dark) NadaColors.AccentDarkDark else NadaColors.AccentDarkLight
-    val chip = if (dark) NadaColors.ChipDark else NadaColors.ChipLight
-    val contentColor = if (selected) accentD else soft
-    Column(
+    Box(
         modifier = Modifier
             .weight(1f)
-            .graphicsLayer(scaleX = scale, scaleY = scale)
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (selected) chip else Color.Transparent)
             .clickable(
-                interactionSource = interactionSource,
+                interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onClick()
-                }
+                onClick = onClick
             )
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = contentColor,
-            modifier = Modifier.size(22.dp)
-        )
-        Text(
-            text = label,
-            color = contentColor,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = NadaFonts,
-            modifier = Modifier.padding(top = 3.dp)
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(contentAlignment = Alignment.TopEnd) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = if (selected) IosColors.Accent
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    modifier = Modifier.size(24.dp)
+                )
+                if (showBadge) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = 4.dp, y = (-2).dp)
+                            .size(11.dp)
+                            .clip(CircleShape)
+                            .background(IosColors.On)
+                    )
+                }
+            }
+            Text(
+                text = label,
+                color = if (selected) IosColors.Accent
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = IosFonts
+            )
+        }
     }
 }
