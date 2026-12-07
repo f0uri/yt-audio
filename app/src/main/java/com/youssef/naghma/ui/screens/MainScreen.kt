@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
@@ -94,6 +97,8 @@ fun MainScreen(
     val progress by viewModel.progress.collectAsState()
     val downloadStarted by viewModel.downloadStarted.collectAsState()
     val autoDownload by viewModel.autoDownload.collectAsState()
+    val previewPlaying by viewModel.previewPlaying.collectAsState()
+    val previewTitle by viewModel.previewTitle.collectAsState()
     var showFormatSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
     // Local copy: `currentVideo` is a delegated property (collectAsState) and
@@ -266,6 +271,28 @@ fun MainScreen(
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         modifier = Modifier.size(64.dp)
                     )
+                }
+                // Preview: play / listen before downloading.
+                if (video != null) {
+                    val previewing = previewPlaying && previewTitle == video.title
+                    IosIconButton(onClick = viewModel::playPreview) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .shadow(8.dp, CircleShape)
+                                .clip(CircleShape)
+                                .background(IosColors.Accent.copy(alpha = 0.92f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (previewing) Icons.Filled.Pause
+                                    else Icons.Filled.PlayArrow,
+                                contentDescription = "استمع قبل التنزيل",
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
