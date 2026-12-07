@@ -5,8 +5,9 @@ import org.json.JSONObject
 
 /**
  * Silently checks the latest release of f0uri/yt-audio on GitHub and compares
- * its versionName against the current build. Returns update info when a newer
- * release exists, or null when up to date or the check fails.
+ * its versionName against the current build. Returns a CheckResult: Available
+ * with update info when a newer release exists, UpToDate when current, or
+ * Failed when the check itself fails.
  */
 object UpdateChecker {
 
@@ -33,21 +34,21 @@ object UpdateChecker {
         return try {
             val req = okhttp3.Request.Builder().url(GITHUB_API).get().build()
             HttpClients.client.newCall(req).execute().use { resp ->
-                if (resp.code != 200) return Failed
+                if (resp.code != 200) return CheckResult.Failed
                 val body = resp.body?.string().orEmpty()
-                if (body.isBlank()) return Failed
+                if (body.isBlank()) return CheckResult.Failed
                 val obj = JSONObject(body)
                 val tag = obj.optString("tag_name", "")
                 val version = tag.trimStart('v')
-                if (version.isEmpty()) return Failed
-                if (!isNewerVersion(version, currentVersionName)) return UpToDate
+                if (version.isEmpty()) return CheckResult.Failed
+                if (!isNewerVersion(version, currentVersionName)) return CheckResult.UpToDate
                 val assetUrl = obj.optJSONArray("assets")?.optJSONObject(0)
                     ?.optString("browser_download_url", "") ?: ""
-                if (assetUrl.isBlank()) return Failed
-                Available(UpdateInfo(versionName = version, downloadUrl = assetUrl))
+                if (assetUrl.isBlank()) return CheckResult.Failed
+                CheckResult.Available(UpdateInfo(versionName = version, downloadUrl = assetUrl))
             }
         } catch (_: Exception) {
-            Failed
+            CheckResult.Failed
         }
     }
 }
