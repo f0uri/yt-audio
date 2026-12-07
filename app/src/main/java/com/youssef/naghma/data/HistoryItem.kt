@@ -9,5 +9,6 @@ data class HistoryItem(
     val fileName: String,
     val filePath: String,
     val dateMillis: Long,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val favorite: Boolean = false
 )
