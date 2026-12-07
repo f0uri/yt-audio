@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +54,12 @@ import com.youssef.naghma.ui.theme.hueGradient
  * iOS-style components from the user's HTML design (system grey, red accent,
  * pill shapes, grouped cards). All taps use a SOFT haptic tick.
  */
+
+/** Audible tap click (system click sound). Call inside a click handler with
+ * the View captured in the composable body. */
+fun playTapSound(view: android.view.View) {
+    view.playSoundEffect(android.view.SoundEffectConstants.CLICK)
+}
 
 /** A soft haptic tick for taps — light, like the HTML's vibrate(8). */
 @Composable
@@ -74,6 +81,7 @@ fun IosSwitch(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
     val knobOffset by animateDpAsState(
         targetValue = if (checked) 22.dp else 2.dp,
         animationSpec = spring(stiffness = 500f, dampingRatio = 0.8f),
@@ -88,6 +96,7 @@ fun IosSwitch(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {
+                playTapSound(view)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onCheckedChange(!checked)
             },
@@ -112,6 +121,7 @@ fun IosChip(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
     Box(
         modifier = modifier
             .clip(CircleShape)
@@ -123,6 +133,7 @@ fun IosChip(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {
+                playTapSound(view)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
@@ -150,6 +161,7 @@ fun IosRow(
     trailing: @Composable (RowScope.() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
     Column(modifier = Modifier.fillMaxWidth()) {
         if (showDivider) {
             Box(
@@ -168,6 +180,7 @@ fun IosRow(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) {
+                        playTapSound(view)
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onClick()
                     } else Modifier
@@ -222,6 +235,7 @@ fun IosCtaButton(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -244,6 +258,7 @@ fun IosCtaButton(
                     interactionSource = interactionSource,
                     indication = null
                 ) {
+                    playTapSound(view)
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onClick()
                 } else Modifier
@@ -327,6 +342,7 @@ fun IosIconButton(
     content: @Composable () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -341,6 +357,7 @@ fun IosIconButton(
                 interactionSource = interactionSource,
                 indication = null
             ) {
+                playTapSound(view)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             },
