@@ -3,6 +3,7 @@ package com.youssef.naghma.ui.components
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -31,9 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -79,6 +80,41 @@ fun confirmTap() {
     LocalHapticFeedback.current.performHapticFeedback(HapticFeedbackType.LongPress)
 }
 
+/**
+ * Glassy floating press — the one visible press effect for EVERY tappable
+ * control in the app. While pressed, the control shrinks a little (0.95)
+ * and a soft white glass veil appears over it, so the finger's place
+ * shows like the download button's press does. Use it instead of a bare
+ * clickable(indication = null), which shows nothing at all.
+ */
+@Composable
+fun Modifier.glassyPress(
+    shape: Shape,
+    interactionSource: MutableInteractionSource,
+    onClick: () -> Unit
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.95f else 1f,
+        animationSpec = spring(stiffness = 500f, dampingRatio = 0.7f),
+        label = "glassPressScale"
+    )
+    val veil by animateFloatAsState(
+        targetValue = if (pressed) 0.20f else 0f,
+        animationSpec = tween(120),
+        label = "glassPressVeil"
+    )
+    return this
+        .clip(shape)
+        .background(Color.White.copy(alpha = veil), shape)
+        .graphicsLayer(scaleX = scale, scaleY = scale)
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick
+        )
+}
+
 /** iOS switch: 51x31, green when on, white 27 knob. */
 @Composable
 fun IosSwitch(
@@ -93,13 +129,23 @@ fun IosSwitch(
         animationSpec = spring(stiffness = 500f, dampingRatio = 0.8f),
         label = "switchKnob"
     )
+    // Glass veil on press: the knob slide alone does not show the finger's
+    // place, so a soft white veil appears over the track while pressed.
+    val switchInteraction = remember { MutableInteractionSource() }
+    val switchPressed by switchInteraction.collectIsPressedAsState()
+    val switchVeil by animateFloatAsState(
+        targetValue = if (switchPressed) 0.20f else 0f,
+        animationSpec = tween(120),
+        label = "switchVeil"
+    )
     Box(
         modifier = modifier
             .size(width = 51.dp, height = 31.dp)
             .clip(CircleShape)
             .background(if (checked) IosColors.On else Color(0x3D767680))
+            .background(Color.White.copy(alpha = switchVeil), CircleShape)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = switchInteraction,
                 indication = null
             ) {
                 playTapSound(view)
@@ -128,6 +174,7 @@ fun IosChip(
 ) {
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
+    val chipInteraction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .clip(CircleShape)
@@ -135,15 +182,12 @@ fun IosChip(
                 if (selected) IosColors.Accent
                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
             )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .glassyPress(CircleShape, chipInteraction) {
                 playTapSound(view)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
-            }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            },
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -168,6 +212,7 @@ fun IosRow(
 ) {
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
+    val rowInteraction = remember { MutableInteractionSource() }
     Column(modifier = Modifier.fillMaxWidth()) {
         if (showDivider) {
             Box(
@@ -182,9 +227,9 @@ fun IosRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    if (onClick != null) Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
+                    if (onClick != null) Modifier.glassyPress(
+                        RoundedCornerShape(12.dp),
+                        rowInteraction
                     ) {
                         playTapSound(view)
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -249,6 +294,13 @@ fun IosCtaButton(
         animationSpec = spring(stiffness = 500f, dampingRatio = 0.7f),
         label = "ctaScale"
     )
+    // Same glass veil as every other control, so the press looks the same
+    // here as it does on the chips, rows and icon buttons.
+    val veil by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.20f else 0f,
+        animationSpec = tween(120),
+        label = "ctaVeil"
+    )
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -259,6 +311,7 @@ fun IosCtaButton(
                 if (enabled) IosColors.Accent
                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
             )
+            .background(Color.White.copy(alpha = veil), CircleShape)
             .then(
                 if (enabled) Modifier.clickable(
                     interactionSource = interactionSource,
@@ -350,19 +403,9 @@ fun IosIconButton(
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = spring(stiffness = 500f, dampingRatio = 0.7f),
-        label = "iconScale"
-    )
     Box(
         modifier = modifier
-            .scale(scale)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null
-            ) {
+            .glassyPress(CircleShape, interactionSource) {
                 playTapSound(view)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()

@@ -3,7 +3,6 @@ package com.youssef.naghma.ui.components
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MusicNote
@@ -110,17 +110,14 @@ private fun RowScope.TabItem(
     onClick: () -> Unit
 ) {
     val view = LocalView.current
+    val tabInteraction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .weight(1f)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {
-                    playTapSound(view)
-                    onClick()
-                }
-            )
+            .glassyPress(RoundedCornerShape(16.dp), tabInteraction) {
+                playTapSound(view)
+                onClick()
+            }
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {

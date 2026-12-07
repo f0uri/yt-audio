@@ -3,7 +3,6 @@ package com.youssef.naghma.ui.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -66,6 +65,7 @@ import com.youssef.naghma.ui.components.IosCtaButton
 import com.youssef.naghma.ui.components.IosIconButton
 import com.youssef.naghma.ui.components.IosRow
 import com.youssef.naghma.ui.components.IosSectionHeader
+import com.youssef.naghma.ui.components.glassyPress
 import com.youssef.naghma.ui.theme.IosColors
 import com.youssef.naghma.ui.theme.IosFonts
 import com.youssef.naghma.ui.theme.hueGradient
@@ -102,6 +102,7 @@ fun MainScreen(
     val previewTitle by viewModel.previewTitle.collectAsState()
     var showFormatSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
+    val pasteInteraction = remember { MutableInteractionSource() }
     // Local copy: `currentVideo` is a delegated property (collectAsState) and
     // cannot be smart-cast, so capture it once and use `video` everywhere.
     val video = currentVideo
@@ -215,10 +216,7 @@ fun MainScreen(
                 fontWeight = FontWeight.Medium,
                 fontFamily = IosFonts,
                 modifier = Modifier
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
+                    .glassyPress(RoundedCornerShape(8.dp), pasteInteraction) {
                         ClickSound.play()
                         if (urlInput.isEmpty()) viewModel.pasteFromClipboard()
                         else viewModel.clearInput()
@@ -514,6 +512,7 @@ private fun FormatOption(
     onClick: () -> Unit,
     showDivider: Boolean = false
 ) {
+    val optionInteraction = remember { MutableInteractionSource() }
     Column(modifier = Modifier.fillMaxWidth()) {
         if (showDivider) {
             Box(
@@ -527,11 +526,12 @@ private fun FormatOption(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick
+                .then(
+                    if (enabled) Modifier.glassyPress(
+                        RoundedCornerShape(12.dp),
+                        optionInteraction,
+                        onClick = onClick
+                    ) else Modifier
                 )
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically

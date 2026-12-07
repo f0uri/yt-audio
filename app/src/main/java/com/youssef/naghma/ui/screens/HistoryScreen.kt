@@ -1,7 +1,7 @@
 package com.youssef.naghma.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +46,7 @@ import com.youssef.naghma.data.HistoryItem
 import com.youssef.naghma.ui.components.CoverArt
 import com.youssef.naghma.ui.components.IosChip
 import com.youssef.naghma.ui.components.IosIconButton
+import com.youssef.naghma.ui.components.glassyPress
 import com.youssef.naghma.ui.theme.IosColors
 import com.youssef.naghma.ui.theme.IosFonts
 import com.youssef.naghma.util.ClickSound
@@ -61,6 +62,7 @@ fun LibraryScreen(viewModel: NaghmaViewModel) {
     val playingItem by viewModel.playingItem.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
     val error by viewModel.error.collectAsState()
+    val errorInteraction = remember { MutableInteractionSource() }
 
     val sortLabels = listOf("الأحدث", "الاسم", "الأقدم")
     val filtered = remember(history, query, favOnly, sortMode) {
@@ -83,6 +85,23 @@ fun LibraryScreen(viewModel: NaghmaViewModel) {
             .padding(horizontal = 20.dp)
             .padding(top = 34.dp, bottom = 230.dp)
     ) {
+        // Title, mirroring the home tab: with it, the rows start below
+        // the search + chips, level with the home tab's artwork card
+        // instead of crowding the top of the screen.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "المكتبة",
+                fontSize = 34.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = IosFonts,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
         // Search pill
         Row(
             modifier = Modifier
@@ -139,8 +158,9 @@ fun LibraryScreen(viewModel: NaghmaViewModel) {
             )
         }
 
-        // The rows sit lower on the screen, level with the home tab's
-        // artwork card, instead of crowding the top under the chips.
+        // With the title above, the rows now start at ~235dp, inside the
+        // home tab's artwork-card band (169-399dp) — level with the home
+        // screen's boxes instead of crowding the top under the chips.
         Spacer(modifier = Modifier.height(28.dp))
 
         // Playback / file errors must be visible here too (the home screen
@@ -155,7 +175,7 @@ fun LibraryScreen(viewModel: NaghmaViewModel) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
-                    .clickable {
+                    .glassyPress(RoundedCornerShape(8.dp), errorInteraction) {
                         ClickSound.play()
                         viewModel.clearError()
                     }
