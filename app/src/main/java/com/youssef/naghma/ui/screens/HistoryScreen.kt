@@ -1,7 +1,6 @@
 package com.youssef.naghma.ui.screens
 
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,108 +9,156 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.youssef.naghma.NaghmaViewModel
 import com.youssef.naghma.data.HistoryItem
-import com.youssef.naghma.ui.components.GlassCard
-import com.youssef.naghma.ui.theme.NadaColors
-import com.youssef.naghma.ui.theme.NadaFonts
+import com.youssef.naghma.ui.components.CoverArt
+import com.youssef.naghma.ui.components.IosChip
+import com.youssef.naghma.ui.components.IosIconButton
+import com.youssef.naghma.ui.theme.IosColors
+import com.youssef.naghma.ui.theme.IosFonts
 import com.youssef.naghma.util.formatDate
-import com.youssef.naghma.util.formatSize
 
-/**
- * History screen, nada's library page (.page-head: eyebrow + 34sp title,
- * .card rows). The list reads the ViewModel through collectAsState(), so
- * new downloads appear without reopening the tab.
- */
+/** Library tab, copied from the user's HTML design: search pill, filter chips, rows. */
 @Composable
-fun HistoryScreen(viewModel: NaghmaViewModel) {
+fun LibraryScreen(viewModel: NaghmaViewModel) {
     val history by viewModel.history.collectAsState()
-    val dark = isSystemInDarkTheme()
-    val ink = if (dark) NadaColors.InkDark else NadaColors.InkLight
-    val muted = if (dark) NadaColors.MutedDark else NadaColors.MutedLight
-    val soft = if (dark) NadaColors.SoftDark else NadaColors.SoftLight
-    val accent = if (dark) NadaColors.AccentDark else NadaColors.AccentLight
+    val query by viewModel.searchQuery.collectAsState()
+    val favOnly by viewModel.favOnly.collectAsState()
+    val sortMode by viewModel.sortMode.collectAsState()
+    val playingItem by viewModel.playingItem.collectAsState()
+    val isPlaying by viewModel.isPlaying.collectAsState()
+
+    val sortLabels = listOf("الأحدث", "الاسم", "الأقدم")
+    val filtered = remember(history, query, favOnly, sortMode) {
+        var list = history
+        if (favOnly) list = list.filter { it.favorite }
+        val q = query.trim()
+        if (q.isNotEmpty()) {
+            list = list.filter { it.title.contains(q, ignoreCase = true) }
+        }
+        when (sortMode) {
+            1 -> list.sortedBy { it.title }
+            2 -> list.sortedBy { it.dateMillis }
+            else -> list.sortedByDescending { it.dateMillis }
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 20.dp)
+            .padding(top = 34.dp, bottom = 230.dp)
     ) {
-        // Page head (nada .page-head)
-        Column(
-            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 18.dp)
+        // Search pill
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "ما حفظته هنا",
-                color = accent,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = NadaFonts,
-                letterSpacing = 2.sp
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp)
             )
-            Text(
-                text = "السجل",
-                color = ink,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = NadaFonts,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-            Text(
-                text = "الملفات التي تم تنزيلها على هذا الجهاز",
-                color = muted,
-                fontSize = 13.sp,
-                fontFamily = NadaFonts,
-                modifier = Modifier.padding(top = 4.dp)
+            Spacer(modifier = Modifier.width(10.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = viewModel::setSearchQuery,
+                modifier = Modifier.weight(1f),
+                textStyle = TextStyle(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 17.sp,
+                    fontFamily = IosFonts
+                ),
+                singleLine = true,
+                decorationBox = { inner ->
+                    if (query.isEmpty()) {
+                        Text(
+                            text = "ابحث في المكتبة",
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            fontSize = 17.sp,
+                            fontFamily = IosFonts
+                        )
+                    }
+                    inner()
+                }
             )
         }
 
-        if (history.isEmpty()) {
-            Box(
+        // Chips
+        Row(modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)) {
+            IosChip(
+                text = "المفضلة",
+                selected = favOnly,
+                onClick = { viewModel.setFavOnly(!favOnly) }
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            IosChip(
+                text = "الترتيب: ${sortLabels[sortMode]}",
+                selected = false,
+                onClick = { viewModel.setSortMode((sortMode + 1) % 3) }
+            )
+        }
+
+        if (filtered.isEmpty()) {
+            Text(
+                text = if (history.isEmpty())
+                    "لا توجد ملفات بعد.\nابدأ بلصق رابط في صفحة التنزيل."
+                else "لا توجد نتائج.",
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                fontSize = 17.sp,
+                fontFamily = IosFonts,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 40.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "لا توجد تنزيلات حتى الآن",
-                    color = soft,
-                    fontSize = 15.sp,
-                    fontFamily = NadaFonts,
-                    textAlign = TextAlign.Center
-                )
-            }
+                    .fillMaxWidth()
+                    .padding(top = 60.dp)
+            )
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(history, key = { it.id }) { item ->
-                    HistoryRow(
+            LazyColumn {
+                items(filtered, key = { it.id }) { item ->
+                    LibraryRow(
                         item = item,
-                        onOpen = { viewModel.openDownloaded(item) },
+                        isPlaying = playingItem?.id == item.id && isPlaying,
+                        onPlay = { viewModel.playItem(item) },
+                        onToggleFavorite = { viewModel.toggleFavorite(item.id) },
                         onDelete = { viewModel.deleteHistory(item.id) }
                     )
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
             }
         }
@@ -119,55 +166,73 @@ fun HistoryScreen(viewModel: NaghmaViewModel) {
 }
 
 @Composable
-private fun HistoryRow(
+private fun LibraryRow(
     item: HistoryItem,
-    onOpen: () -> Unit,
+    isPlaying: Boolean,
+    onPlay: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val dark = isSystemInDarkTheme()
-    val ink = if (dark) NadaColors.InkDark else NadaColors.InkLight
-    val muted = if (dark) NadaColors.MutedDark else NadaColors.MutedLight
-    val accent = if (dark) NadaColors.AccentDark else NadaColors.AccentLight
-    val soft = if (dark) NadaColors.SoftDark else NadaColors.SoftLight
-    GlassCard(modifier = Modifier.fillMaxWidth()) { padding ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(padding),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.title,
-                    color = ink,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFamily = NadaFonts
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = formatDate(item.dateMillis) +
-                        if (item.sizeBytes > 0) " · " + formatSize(item.sizeBytes) else "",
-                    color = muted,
-                    fontSize = 14.sp,
-                    fontFamily = NadaFonts
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            IconButton(onClick = onOpen) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CoverArt(title = item.title, thumbnailUrl = "", size = 56.dp)
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = IosFonts,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${formatDate(item.dateMillis)} · M4A",
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                fontFamily = IosFonts,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        IosIconButton(onClick = onToggleFavorite) {
+            Icon(
+                imageVector = if (item.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                contentDescription = "مفضلة",
+                tint = if (item.favorite) IosColors.Accent
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        IosIconButton(onClick = onPlay) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(IosColors.Accent),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
-                    imageVector = Icons.Filled.FileOpen,
-                    contentDescription = "فتح",
-                    tint = accent
+                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = "تشغيل",
+                    tint = androidx.compose.ui.graphics.Color.White,
+                    modifier = Modifier.size(22.dp)
                 )
             }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Filled.Delete,
-                    contentDescription = "حذف",
-                    tint = soft
-                )
-            }
+        }
+        IosIconButton(onClick = onDelete) {
+            Icon(
+                imageVector = Icons.Filled.Delete,
+                contentDescription = "حذف",
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }
