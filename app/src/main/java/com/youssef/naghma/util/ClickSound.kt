@@ -38,6 +38,7 @@ object ClickSound {
     fun play() {
         val pool = soundPool ?: return
         if (!loaded || soundId == 0) return
-        pool.play(soundId, 1f, 1f, 1, 0, 1f)
+        // 0.7f: lowered a little on the user's request (was full volume 1f).
+        pool.play(soundId, 0.7f, 0.7f, 1, 0, 1f)
     }
 }
