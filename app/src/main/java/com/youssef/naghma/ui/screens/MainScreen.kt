@@ -69,6 +69,7 @@ fun MainScreen(viewModel: NaghmaViewModel) {
     val currentVideo by viewModel.currentVideo.collectAsState()
     val error by viewModel.error.collectAsState()
     val downloadStarted by viewModel.downloadStarted.collectAsState()
+    val updateInfo by viewModel.updateInfo.collectAsState()
     val dark = isSystemInDarkTheme()
     val ink = if (dark) NadaColors.InkDark else NadaColors.InkLight
     val muted = if (dark) NadaColors.MutedDark else NadaColors.MutedLight
@@ -85,6 +86,49 @@ fun MainScreen(viewModel: NaghmaViewModel) {
             .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Update card (OTA): shown when a newer release exists on GitHub
+        updateInfo?.let { info ->
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp)
+            ) { padding ->
+                Column(modifier = Modifier.padding(padding)) {
+                    Text(
+                        text = "يوجد تحديث جديد — نغمة ${info.versionName}",
+                        color = accent,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = NadaFonts
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "اضغط تنزيل باش تحمّل النسخة الجديدة وتثبتها.",
+                        color = muted,
+                        fontSize = 14.sp,
+                        fontFamily = NadaFonts
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    GoldButton(
+                        text = "تنزيل التحديث",
+                        icon = Icons.Filled.Download,
+                        onClick = viewModel::downloadUpdate,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        NadaGhostButton(
+                            text = "لاحقاً",
+                            onClick = viewModel::dismissUpdate
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
         // Brand row (nada .topbar + .brand): 52dp mark + eyebrow + title
         Row(
             modifier = Modifier
