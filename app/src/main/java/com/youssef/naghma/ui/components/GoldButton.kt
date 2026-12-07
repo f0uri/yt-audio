@@ -1,26 +1,29 @@
 package com.youssef.naghma.ui.components
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,225 +31,321 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.youssef.naghma.ui.theme.NadaColors
-import com.youssef.naghma.ui.theme.NadaFonts
+import coil3.compose.AsyncImage
+import com.youssef.naghma.ui.theme.IosColors
+import com.youssef.naghma.ui.theme.IosFonts
+import com.youssef.naghma.ui.theme.hueGradient
 
 /**
- * nada's .primary button: terracotta vertical gradient (#c88468 -> accent ->
- * accent-d), cream text, 16dp radius, press scale 0.97 + haptic buzz.
+ * iOS-style components from the user's HTML design (system grey, red accent,
+ * pill shapes, grouped cards). All taps use a SOFT haptic tick.
  */
+
+/** A soft haptic tick for taps — light, like the HTML's vibrate(8). */
 @Composable
-fun GoldButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    icon: ImageVector? = null
+fun softTap() {
+    LocalHapticFeedback.current.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+}
+
+/** The stronger confirm buzz, used only when a download finishes. */
+@Composable
+fun confirmTap() {
+    LocalHapticFeedback.current.performHapticFeedback(HapticFeedbackType.LongPress)
+}
+
+/** iOS switch: 51x31, green when on, white 27 knob. */
+@Composable
+fun IosSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val dark = isSystemInDarkTheme()
     val haptic = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(stiffness = 500f, dampingRatio = 0.65f),
-        label = "goldButtonScale"
+    val knobOffset by animateDpAsState(
+        targetValue = if (checked) 22.dp else 2.dp,
+        animationSpec = spring(stiffness = 500f, dampingRatio = 0.8f),
+        label = "switchKnob"
     )
-    val gradient = if (dark) {
-        Brush.linearGradient(
-            listOf(Color(0xFFC88468), NadaColors.AccentDark, NadaColors.AccentDarkDark)
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(NadaColors.AccentTopLight, NadaColors.AccentLight, NadaColors.AccentDarkLight)
-        )
-    }
-    val shape = RoundedCornerShape(16.dp)
-    Button(
-        onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            onClick()
-        },
-        enabled = enabled,
+    Box(
         modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .shadow(10.dp, shape, spotColor = Color(0x47B56A4E))
-            .graphicsLayer(scaleX = scale, scaleY = scale),
-        interactionSource = interactionSource,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
-            contentColor = NadaColors.PrimaryTextOnAccent,
-            disabledContainerColor = Color(0xFF3A3320),
-            disabledContentColor = Color(0xFF8A7A5A)
-        ),
-        contentPadding = PaddingValues(0.dp)
+            .size(width = 51.dp, height = 31.dp)
+            .clip(CircleShape)
+            .background(if (checked) IosColors.On else Color(0x3D767680))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onCheckedChange(!checked)
+            },
+        contentAlignment = Alignment.CenterStart
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .clip(shape)
-                .background(gradient),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = text,
-                    color = NadaColors.PrimaryTextOnAccent,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = NadaFonts,
-                    textAlign = TextAlign.Center
+                .padding(start = knobOffset)
+                .size(27.dp)
+                .shadow(2.dp, CircleShape)
+                .background(Color.White, CircleShape)
+        )
+    }
+}
+
+/** Pill chip (library filters). */
+@Composable
+fun IosChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(
+                if (selected) IosColors.Accent
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            fontFamily = IosFonts
+        )
+    }
+}
+
+/** One row inside a grouped card: label + value, 54dp min height. */
+@Composable
+fun IosRow(
+    label: String,
+    value: String = "",
+    subLabel: String? = null,
+    showDivider: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable (RowScope.() -> Unit)? = null
+) {
+    val haptic = LocalHapticFeedback.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp)
+                    .height(0.5.dp)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onClick != null) Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onClick()
+                    } else Modifier
                 )
-                if (icon != null) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = NadaColors.PrimaryTextOnAccent,
-                        modifier = Modifier.size(18.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f, fill = false)) {
+                Text(
+                    text = label,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = IosFonts,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subLabel != null) {
+                    Text(
+                        text = subLabel,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        fontFamily = IosFonts
                     )
                 }
+            }
+            if (value.isNotEmpty()) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = value,
+                    fontSize = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    fontFamily = IosFonts,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (trailing != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                trailing()
             }
         }
     }
 }
 
-/**
- * nada's .ghost button: translucent white bg, accent-d text, 14dp radius.
- * Used for small inline actions (e.g. "لصق" inside the field).
- */
+/** The red pill CTA (58dp). Shows a dark progress fill while downloading. */
 @Composable
-fun NadaGhostButton(
+fun IosCtaButton(
     text: String,
+    enabled: Boolean,
+    progress: Float = -1f,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    modifier: Modifier = Modifier
 ) {
-    val dark = isSystemInDarkTheme()
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(stiffness = 500f, dampingRatio = 0.65f),
-        label = "ghostScale"
+        targetValue = if (pressed && enabled) 0.97f else 1f,
+        animationSpec = spring(stiffness = 500f, dampingRatio = 0.7f),
+        label = "ctaScale"
     )
-    val bg = if (dark) NadaColors.GhostDark else NadaColors.GhostLight
-    val textColor = if (dark) NadaColors.AccentDarkDark else NadaColors.AccentDarkLight
-    Button(
-        onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            onClick()
-        },
-        enabled = enabled,
-        modifier = modifier.graphicsLayer(scaleX = scale, scaleY = scale),
-        interactionSource = interactionSource,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = bg,
-            contentColor = textColor,
-            disabledContainerColor = bg,
-            disabledContentColor = textColor.copy(alpha = 0.5f)
-        ),
-        shape = RoundedCornerShape(14.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-    ) {
-        Text(
-            text = text,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = NadaFonts
-        )
-    }
-}
-
-/**
- * nada's .secondary button: translucent white bg, ink text, 14dp radius,
- * thin inset line border. Full width.
- */
-@Composable
-fun NadaSecondaryButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    val dark = isSystemInDarkTheme()
-    val haptic = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(stiffness = 500f, dampingRatio = 0.65f),
-        label = "secondaryScale"
-    )
-    val bg = if (dark) NadaColors.SecondaryDark else NadaColors.SecondaryLight
-    val line = if (dark) NadaColors.LineDark else NadaColors.LineLight
-    val ink = if (dark) NadaColors.InkDark else NadaColors.InkLight
-    Button(
-        onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            onClick()
-        },
-        enabled = enabled,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .graphicsLayer(scaleX = scale, scaleY = scale),
-        interactionSource = interactionSource,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = bg,
-            contentColor = ink,
-            disabledContainerColor = bg,
-            disabledContentColor = ink.copy(alpha = 0.5f)
-        ),
-        shape = RoundedCornerShape(14.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, line),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
-    ) {
-        Text(
-            text = text,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = NadaFonts
-        )
-    }
-}
-
-/**
- * nada's .glass card: translucent white surface, light line border,
- * soft warm shadow. Default radius 22dp (nada .card); pass 26dp for the
- * composer, 28dp for profile-style cards.
- */
-@Composable
-fun GlassCard(
-    modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(22.dp),
-    content: @Composable (PaddingValues) -> Unit
-) {
-    val dark = isSystemInDarkTheme()
-    val bg = if (dark) NadaColors.GlassDark else NadaColors.GlassLight
-    val line = if (dark) NadaColors.LineDark else NadaColors.LineLight
     Box(
         modifier = modifier
-            .shadow(8.dp, shape, spotColor = Color(0x125A3C28))
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, line, shape),
-        contentAlignment = Alignment.TopStart
+            .fillMaxWidth()
+            .height(58.dp)
+            .graphicsLayer(scaleX = scale, scaleY = scale)
+            .clip(CircleShape)
+            .background(
+                if (enabled) IosColors.Accent
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+            )
+            .then(
+                if (enabled) Modifier.clickable(
+                    interactionSource = interactionSource,
+                    indication = null
+                ) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                } else Modifier
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        content(PaddingValues(16.dp))
+        if (progress >= 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress.coerceIn(0f, 1f))
+                    .height(58.dp)
+                    .align(Alignment.CenterStart)
+                    .background(Color(0x4D000000))
+            )
+        }
+        Text(
+            text = text,
+            color = if (enabled) Color.White
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = IosFonts,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/** Square cover art: hue gradient + note icon, or the real thumbnail. */
+@Composable
+fun CoverArt(
+    title: String,
+    thumbnailUrl: String,
+    size: Dp,
+    corner: Dp = 14.dp,
+    showNote: Boolean = true
+) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(corner))
+            .background(hueGradient(title)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (thumbnailUrl.isNotEmpty()) {
+            AsyncImage(
+                model = thumbnailUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(size)
+                    .clip(RoundedCornerShape(corner)),
+                contentScale = ContentScale.Crop
+            )
+        } else if (showNote) {
+            Icon(
+                imageVector = Icons.Filled.MusicNote,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.9f),
+                modifier = Modifier.size(size * 0.4f)
+            )
+        }
+    }
+}
+
+/** Section header above a group (13sp muted). */
+@Composable
+fun IosSectionHeader(text: String) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+        fontFamily = IosFonts,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 8.dp)
+    )
+}
+
+/** Press-scale wrapper for icon buttons (soft haptic on tap). */
+@Composable
+fun IosIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(stiffness = 500f, dampingRatio = 0.7f),
+        label = "iconScale"
+    )
+    Box(
+        modifier = modifier
+            .scale(scale)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        content()
     }
 }
