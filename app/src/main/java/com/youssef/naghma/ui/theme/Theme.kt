@@ -16,107 +16,87 @@ import androidx.compose.ui.unit.sp
 import com.youssef.naghma.R
 
 /**
- * Design copied in full from nada (f0uri/nada, app/src/main/assets/styles.css):
- * warm sand/cream stage, terracotta accent, glass cards, IBM Plex Sans Arabic.
- * Light tokens are nada's :root, dark tokens are nada's html[data-theme="dark"].
+ * Design copied in full from the user's HTML file (iOS style):
+ * system grey background, white/dark cards, red accent #FA2D48,
+ * green #34C759, pill bars, 34sp bold titles, IBM Plex Sans Arabic.
  */
-object NadaColors {
+object IosColors {
     // Light
-    val SandLight = Color(0xFFEFE6DA)
-    val CreamLight = Color(0xFFF7F1E8)
-    val InkLight = Color(0xFF2B241E)
-    val MutedLight = Color(0xFF7C7369)
-    val SoftLight = Color(0xFFA3988C)
-    val PlaceholderLight = Color(0xFF9A8F84)
-    val AccentLight = Color(0xFFB56A4E)
-    val AccentDarkLight = Color(0xFF9A553C)
-    val AccentTopLight = Color(0xFFC88468)
-    val SageLight = Color(0xFF6D8A75)
-    val GlassLight = Color(0x75FFFFFF)
-    val LineLight = Color(0x9EFFFFFF)
-    val FieldLight = Color(0x9EFFFFFF)
-    val ChipLight = Color(0x7AFFFFFF)
-    val GhostLight = Color(0xB8FFFFFF)
-    val SecondaryLight = Color(0x85FFFFFF)
-    val StageLight = Color(0xFFE7D9C8)
+    val BgLight = Color(0xFFF2F2F7)
+    val CardLight = Color(0xFFFFFFFF)
+    val InkLight = Color(0xFF000000)
+    val MuteLight = Color(0x993C3C43)
+    val SepLight = Color(0x293C3C43)
+    val FillLight = Color(0x1F767680)
+    val MatLight = Color(0xB8FFFFFF)
     // Dark
-    val SandDark = Color(0xFF1C1814)
-    val CreamDark = Color(0xFF241F1A)
-    val InkDark = Color(0xFFF3ECE3)
-    val MutedDark = Color(0xFFB5AAA0)
-    val SoftDark = Color(0xFF8D8278)
-    val PlaceholderDark = Color(0xFF8A8076)
-    val AccentDark = Color(0xFFD08A6E)
-    val AccentDarkDark = Color(0xFFE0B09A)
-    val GlassDark = Color(0x14FFFFFF)
-    val LineDark = Color(0x1FFFFFFF)
-    val FieldDark = Color(0x14FFFFFF)
-    val ChipDark = Color(0x14FFFFFF)
-    val GhostDark = Color(0x1AFFFFFF)
-    val SecondaryDark = Color(0x1AFFFFFF)
-    val StageDark = Color(0xFF14110E)
+    val BgDark = Color(0xFF000000)
+    val CardDark = Color(0xFF1C1C1E)
+    val InkDark = Color(0xFFFFFFFF)
+    val MuteDark = Color(0x99EBEBF5)
+    val SepDark = Color(0x8C545458)
+    val FillDark = Color(0x3D767680)
+    val MatDark = Color(0xB82C2C2E)
     // Shared
-    val PrimaryTextOnAccent = Color(0xFFFFF8F3)
+    val Accent = Color(0xFFFA2D48)
+    val On = Color(0xFF34C759)
+    val ShareBlue = Color(0xFF0A84FF)
+    val DeleteRed = Color(0xFFFF3B30)
 }
 
-val NadaFonts = FontFamily(
+val IosFonts = FontFamily(
     Font(R.font.ibm_plex_sans_arabic_regular, FontWeight.Normal),
     Font(R.font.ibm_plex_sans_arabic_medium, FontWeight.Medium),
     Font(R.font.ibm_plex_sans_arabic_semibold, FontWeight.SemiBold)
 )
 
 private val LightColors = lightColorScheme(
-    primary = NadaColors.AccentLight,
-    onPrimary = NadaColors.PrimaryTextOnAccent,
-    primaryContainer = Color(0xFFE7C2AF),
-    onPrimaryContainer = NadaColors.AccentDarkLight,
-    secondary = NadaColors.SageLight,
-    onSecondary = Color(0xFFFFFFFF),
-    tertiary = NadaColors.AccentLight,
-    onTertiary = NadaColors.PrimaryTextOnAccent,
-    background = NadaColors.SandLight,
-    onBackground = NadaColors.InkLight,
-    surface = NadaColors.CreamLight,
-    onSurface = NadaColors.InkLight,
-    surfaceVariant = NadaColors.StageLight,
-    onSurfaceVariant = NadaColors.MutedLight,
-    error = NadaColors.AccentLight,
-    onError = NadaColors.PrimaryTextOnAccent,
-    outline = Color(0xFFD8CFC4)
+    primary = IosColors.Accent,
+    background = IosColors.BgLight,
+    surface = IosColors.CardLight,
+    onBackground = IosColors.InkLight,
+    onSurface = IosColors.InkLight
 )
 
 private val DarkColors = darkColorScheme(
-    primary = NadaColors.AccentDark,
-    onPrimary = NadaColors.SandDark,
-    primaryContainer = Color(0xFF4A3428),
-    onPrimaryContainer = NadaColors.AccentDarkDark,
-    secondary = NadaColors.SageLight,
-    onSecondary = NadaColors.StageDark,
-    tertiary = NadaColors.AccentDark,
-    onTertiary = NadaColors.SandDark,
-    background = NadaColors.SandDark,
-    onBackground = NadaColors.InkDark,
-    surface = NadaColors.CreamDark,
-    onSurface = NadaColors.InkDark,
-    surfaceVariant = NadaColors.StageDark,
-    onSurfaceVariant = NadaColors.MutedDark,
-    error = NadaColors.AccentDark,
-    onError = NadaColors.SandDark,
-    outline = Color(0xFF3A332C)
+    primary = IosColors.Accent,
+    background = IosColors.BgDark,
+    surface = IosColors.CardDark,
+    onBackground = IosColors.InkDark,
+    onSurface = IosColors.InkDark
 )
 
-/** Warm vertical stage gradient, nada's --phone (light) / dark phone gradient. */
-@Composable
-fun nadaBackgroundBrush(): Brush {
-    return if (isSystemInDarkTheme()) {
-        Brush.verticalGradient(
-            listOf(Color(0xFF221D18), Color(0xFF1A1612), Color(0xFF14110E))
+private val IosTypography = Typography(
+    displayLarge = TextStyle(fontFamily = IosFonts, fontSize = 34.sp, fontWeight = FontWeight.SemiBold),
+    displayMedium = TextStyle(fontFamily = IosFonts, fontSize = 28.sp, fontWeight = FontWeight.SemiBold),
+    headlineLarge = TextStyle(fontFamily = IosFonts, fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+    titleLarge = TextStyle(fontFamily = IosFonts, fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontFamily = IosFonts, fontSize = 17.sp, fontWeight = FontWeight.Medium),
+    titleSmall = TextStyle(fontFamily = IosFonts, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+    bodyLarge = TextStyle(fontFamily = IosFonts, fontSize = 17.sp),
+    bodyMedium = TextStyle(fontFamily = IosFonts, fontSize = 15.sp),
+    bodySmall = TextStyle(fontFamily = IosFonts, fontSize = 14.sp),
+    labelLarge = TextStyle(fontFamily = IosFonts, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+    labelMedium = TextStyle(fontFamily = IosFonts, fontSize = 13.sp),
+    labelSmall = TextStyle(fontFamily = IosFonts, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+)
+
+/** Hue (0..360) derived from a title, like the HTML's hue() helper. */
+fun hueFor(title: String): Float {
+    var h = 0
+    for (c in title) h = (h * 31 + c.code) % 360
+    return h.toFloat()
+}
+
+/** The HTML's two-stop hue gradient, used for covers and artwork. */
+fun hueGradient(title: String): Brush {
+    val h = hueFor(title)
+    return Brush.linearGradient(
+        listOf(
+            Color.hsl(h, 0.85f, 0.60f),
+            Color.hsl((h + 55f) % 360f, 0.80f, 0.42f)
         )
-    } else {
-        Brush.verticalGradient(
-            listOf(Color(0xFFF6EFE6), Color(0xFFEFE4D6), Color(0xFFE7D8C8))
-        )
-    }
+    )
 }
 
 @Composable
@@ -127,23 +107,7 @@ fun NaghmaTheme(
     val colors = if (darkTheme) DarkColors else LightColors
     MaterialTheme(
         colorScheme = colors,
-        typography = Typography(
-            displayLarge = TextStyle(fontFamily = NadaFonts, fontSize = 57.sp),
-            displayMedium = TextStyle(fontFamily = NadaFonts, fontSize = 45.sp),
-            displaySmall = TextStyle(fontFamily = NadaFonts, fontSize = 36.sp),
-            headlineLarge = TextStyle(fontFamily = NadaFonts, fontSize = 32.sp),
-            headlineMedium = TextStyle(fontFamily = NadaFonts, fontSize = 28.sp),
-            headlineSmall = TextStyle(fontFamily = NadaFonts, fontSize = 24.sp),
-            titleLarge = TextStyle(fontFamily = NadaFonts, fontSize = 22.sp, fontWeight = FontWeight.Bold),
-            titleMedium = TextStyle(fontFamily = NadaFonts, fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-            titleSmall = TextStyle(fontFamily = NadaFonts, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-            bodyLarge = TextStyle(fontFamily = NadaFonts, fontSize = 16.sp),
-            bodyMedium = TextStyle(fontFamily = NadaFonts, fontSize = 14.sp),
-            bodySmall = TextStyle(fontFamily = NadaFonts, fontSize = 12.sp),
-            labelLarge = TextStyle(fontFamily = NadaFonts, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-            labelMedium = TextStyle(fontFamily = NadaFonts, fontSize = 12.sp),
-            labelSmall = TextStyle(fontFamily = NadaFonts, fontSize = 11.sp)
-        ),
+        typography = IosTypography,
         content = content
     )
 }
