@@ -268,4 +268,32 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissUpdate() {
         _updateInfo.value = null
     }
+
+    /**
+     * Downloads the newer release APK with DownloadManager, so the user can
+     * install it from the download notification. This is the in-app OTA.
+     */
+    fun downloadUpdate() {
+        val info = _updateInfo.value ?: return
+        try {
+            val request = android.app.DownloadManager.Request(
+                android.net.Uri.parse(info.downloadUrl)
+            )
+                .setTitle("نغمة ${info.versionName}")
+                .setNotificationVisibility(
+                    android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                .setDestinationInExternalPublicDir(
+                    android.os.Environment.DIRECTORY_DOWNLOADS,
+                    "naghma-${info.versionName}.apk"
+                )
+                .setMimeType("application/vnd.android.package-archive")
+            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE)
+                as android.app.DownloadManager
+            manager.enqueue(request)
+            _updateInfo.value = null
+        } catch (_: Exception) {
+            _error.value = "تعذّر تنزيل التحديث"
+        }
+    }
 }
