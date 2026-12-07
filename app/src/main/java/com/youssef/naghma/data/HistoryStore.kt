@@ -28,7 +28,8 @@ object HistoryStore {
                     "\"fileName\":${jsonString(item.fileName)}," +
                     "\"filePath\":${jsonString(item.filePath)}," +
                     "\"dateMillis\":${item.dateMillis}," +
-                    "\"sizeBytes\":${item.sizeBytes}}"
+                    "\"sizeBytes\":${item.sizeBytes}," +
+                    "\"favorite\":${item.favorite}}"
             )
         }
         sb.append("]")
@@ -49,7 +50,8 @@ object HistoryStore {
                         fileName = obj.optString("fileName", ""),
                         filePath = obj.optString("filePath", ""),
                         dateMillis = obj.optLong("dateMillis", 0L),
-                        sizeBytes = obj.optLong("sizeBytes", 0L)
+                        sizeBytes = obj.optLong("sizeBytes", 0L),
+                        favorite = obj.optBoolean("favorite", false)
                     )
                 )
             }
