@@ -13,24 +13,53 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.youssef.naghma.data.HistoryItem
 import com.youssef.naghma.ui.components.BottomTabBar
+import com.youssef.naghma.ui.components.CoverArt
+import com.youssef.naghma.ui.components.IosIconButton
 import com.youssef.naghma.ui.components.NaghmaTab
-import com.youssef.naghma.ui.screens.HistoryScreen
+import com.youssef.naghma.ui.screens.LibraryScreen
 import com.youssef.naghma.ui.screens.MainScreen
+import com.youssef.naghma.ui.screens.SettingsScreen
+import com.youssef.naghma.ui.theme.IosColors
+import com.youssef.naghma.ui.theme.IosFonts
 import com.youssef.naghma.ui.theme.NaghmaTheme
-import com.youssef.naghma.ui.theme.nadaBackgroundBrush
 
 class MainActivity : ComponentActivity() {
 
@@ -43,8 +72,15 @@ class MainActivity : ComponentActivity() {
         val sharedText = intent?.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
 
         setContent {
-            NaghmaTheme {
-                NaghmaAppContent(sharedText = sharedText)
+            val viewModel: NaghmaViewModel = viewModel()
+            val themeOverride by viewModel.darkThemeOverride.collectAsState()
+            val darkTheme = themeOverride ?: isSystemInDarkTheme()
+            NaghmaTheme(darkTheme = darkTheme) {
+                NaghmaAppContent(
+                    sharedText = sharedText,
+                    viewModel = viewModel,
+                    darkTheme = darkTheme
+                )
             }
         }
     }
@@ -53,9 +89,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NaghmaAppContent(
     sharedText: String,
-    viewModel: NaghmaViewModel = viewModel()
+    viewModel: NaghmaViewModel,
+    darkTheme: Boolean
 ) {
     var currentTab by remember { mutableStateOf(NaghmaTab.HOME) }
+    val updateInfo by viewModel.updateInfo.collectAsState()
+    val playingItem by viewModel.playingItem.collectAsState()
+    val isPlaying by viewModel.isPlaying.collectAsState()
+    val playProgress by viewModel.playProgress.collectAsState()
 
     // Seed the URL field when a link was shared into the app.
     if (sharedText.isNotEmpty() && viewModel.urlInput.value.isEmpty()) {
@@ -66,8 +107,7 @@ private fun NaghmaAppContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(nadaBackgroundBrush())
-            .padding(bottom = 80.dp)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         AnimatedContent(
             targetState = currentTab,
@@ -80,17 +120,123 @@ private fun NaghmaAppContent(
             label = "tabTransition"
         ) { tab ->
             when (tab) {
-                NaghmaTab.HOME -> MainScreen(viewModel = viewModel)
-                NaghmaTab.HISTORY -> HistoryScreen(viewModel = viewModel)
+                NaghmaTab.HOME -> MainScreen(
+                    viewModel = viewModel,
+                    darkTheme = darkTheme,
+                    onToggleTheme = { viewModel.setThemeOverride(!darkTheme) }
+                )
+                NaghmaTab.LIBRARY -> LibraryScreen(viewModel = viewModel)
+                NaghmaTab.SETTINGS -> SettingsScreen(viewModel = viewModel)
             }
+        }
+
+        // Mini player, floating above the tab bar (HTML .mini).
+        val item = playingItem
+        if (item != null) {
+            MiniPlayerBar(
+                item = item,
+                isPlaying = isPlaying,
+                progress = playProgress,
+                onToggle = viewModel::togglePlayPause,
+                onClose = viewModel::stopPlayback,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 86.dp)
+            )
         }
 
         BottomTabBar(
             current = currentTab,
+            hasUpdate = updateInfo != null,
             onTabSelected = { currentTab = it },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 16.dp, vertical = 16.dp)
         )
+    }
+}
+
+/** Floating mini player (HTML .mini): cover, title, play/pause, progress. */
+@Composable
+private fun MiniPlayerBar(
+    item: HistoryItem,
+    isPlaying: Boolean,
+    progress: Float,
+    onToggle: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(10.dp, RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+            .padding(8.dp)
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CoverArt(title = item.title, thumbnailUrl = "", size = 44.dp, corner = 12.dp)
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = IosFonts,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "M4A",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        fontFamily = IosFonts
+                    )
+                }
+                IosIconButton(onClick = onToggle) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(IosColors.Accent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Filled.Pause
+                                else Icons.Filled.PlayArrow,
+                            contentDescription = "تشغيل أو إيقاف",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+                IosIconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "إغلاق",
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                    .height(2.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress.coerceIn(0f, 1f))
+                        .height(2.dp)
+                        .clip(CircleShape)
+                        .background(IosColors.Accent)
+                )
+            }
+        }
     }
 }
