@@ -8,9 +8,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.youssef.naghma.R
 
 /**
@@ -125,7 +127,23 @@ fun NaghmaTheme(
     val colors = if (darkTheme) DarkColors else LightColors
     MaterialTheme(
         colorScheme = colors,
-        typography = Typography(defaultFontFamily = NadaFonts),
+        typography = Typography(
+            displayLarge = TextStyle(fontFamily = NadaFonts, fontSize = 57.sp),
+            displayMedium = TextStyle(fontFamily = NadaFonts, fontSize = 45.sp),
+            displaySmall = TextStyle(fontFamily = NadaFonts, fontSize = 36.sp),
+            headlineLarge = TextStyle(fontFamily = NadaFonts, fontSize = 32.sp),
+            headlineMedium = TextStyle(fontFamily = NadaFonts, fontSize = 28.sp),
+            headlineSmall = TextStyle(fontFamily = NadaFonts, fontSize = 24.sp),
+            titleLarge = TextStyle(fontFamily = NadaFonts, fontSize = 22.sp, fontWeight = FontWeight.Bold),
+            titleMedium = TextStyle(fontFamily = NadaFonts, fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+            titleSmall = TextStyle(fontFamily = NadaFonts, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            bodyLarge = TextStyle(fontFamily = NadaFonts, fontSize = 16.sp),
+            bodyMedium = TextStyle(fontFamily = NadaFonts, fontSize = 14.sp),
+            bodySmall = TextStyle(fontFamily = NadaFonts, fontSize = 12.sp),
+            labelLarge = TextStyle(fontFamily = NadaFonts, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            labelMedium = TextStyle(fontFamily = NadaFonts, fontSize = 12.sp),
+            labelSmall = TextStyle(fontFamily = NadaFonts, fontSize = 11.sp)
+        ),
         content = content
     )
 }
