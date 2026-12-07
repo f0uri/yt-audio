@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -75,10 +76,14 @@ fun BottomTabBar(
             animationSpec = spring(stiffness = 300f, dampingRatio = 0.8f),
             label = "tabThumb"
         )
+        // absoluteOffset, NOT offset: offset is RTL-mirrored, and this app
+        // is forced RTL, so a negative x pushed the thumb off the right
+        // edge instead of sliding it left — the thumb vanished on the
+        // Library/Settings tabs and only ever showed on Download.
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .offset(x = thumbX)
+                .absoluteOffset(x = thumbX)
                 .size(width = thumbWidth, height = 52.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
