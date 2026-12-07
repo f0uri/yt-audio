@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,13 +109,17 @@ private fun RowScope.TabItem(
     showBadge: Boolean,
     onClick: () -> Unit
 ) {
+    val view = LocalView.current
     Box(
         modifier = Modifier
             .weight(1f)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    playTapSound(view)
+                    onClick()
+                }
             )
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center
