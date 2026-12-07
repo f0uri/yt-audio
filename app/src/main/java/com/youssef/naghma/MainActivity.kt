@@ -102,6 +102,9 @@ private fun NaghmaAppContent(
     darkTheme: Boolean
 ) {
     var currentTab by remember { mutableStateOf(NaghmaTab.HOME) }
+    // Tapping the tab you are already on changes no screen, so count it
+    // and let the tab bar pulse the selected tab instead of doing nothing.
+    var retapTick by remember { mutableStateOf(0) }
     val updateInfo by viewModel.updateInfo.collectAsState()
     val playingItem by viewModel.playingItem.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
@@ -166,7 +169,8 @@ private fun NaghmaAppContent(
         BottomTabBar(
             current = currentTab,
             hasUpdate = updateInfo != null,
-            onTabSelected = { currentTab = it },
+            retapTick = retapTick,
+            onTabSelected = { if (it == currentTab) retapTick++ else currentTab = it },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 16.dp, vertical = 16.dp)

@@ -1,7 +1,9 @@
 package com.youssef.naghma.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -24,12 +26,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -51,7 +55,8 @@ fun BottomTabBar(
     current: NaghmaTab,
     hasUpdate: Boolean,
     onTabSelected: (NaghmaTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    retapTick: Int = 0
 ) {
     val haptic = LocalHapticFeedback.current
     val tabs = listOf(
@@ -66,7 +71,8 @@ fun BottomTabBar(
             .fillMaxWidth()
             .shadow(10.dp, CircleShape)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+            // Transparent glass: the content behind the bar shows through.
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f))
             .padding(5.dp)
     ) {
         // Thumb: one third of the inner width; in RTL it slides left.
@@ -95,6 +101,7 @@ fun BottomTabBar(
                     icon = icon,
                     label = label,
                     showBadge = tab == NaghmaTab.SETTINGS && hasUpdate,
+                    retapTick = retapTick,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onTabSelected(tab)
@@ -111,15 +118,33 @@ private fun RowScope.TabItem(
     icon: ImageVector,
     label: String,
     showBadge: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    retapTick: Int = 0
 ) {
     val tabInteraction = remember { MutableInteractionSource() }
+    // Re-tap pulse: tapping the tab you are already on changes no screen,
+    // so the selected tab briefly shrinks and springs back instead.
+    val pulse = remember { Animatable(1f) }
+    LaunchedEffect(retapTick) {
+        if (selected && retapTick > 0) {
+            pulse.animateTo(0.93f, tween(90))
+            pulse.animateTo(1f, spring(stiffness = 500f, dampingRatio = 0.7f))
+        }
+    }
     Box(
         modifier = Modifier
             .weight(1f)
-            .glassyPress(RoundedCornerShape(16.dp), tabInteraction) {
+            // The selected tab sits on the grey thumb pill, so its press
+            // needs a stronger veil and shrink to read clearly against it.
+            .glassyPress(
+                RoundedCornerShape(16.dp),
+                tabInteraction,
+                pressedVeil = if (selected) 0.22f else 0.12f,
+                pressedScale = if (selected) 0.93f else 0.95f
+            ) {
                 onClick()
             }
+            .graphicsLayer(scaleX = pulse.value, scaleY = pulse.value)
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {

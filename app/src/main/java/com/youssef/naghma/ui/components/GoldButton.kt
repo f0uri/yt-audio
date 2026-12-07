@@ -91,16 +91,18 @@ fun confirmTap() {
 fun Modifier.glassyPress(
     shape: Shape,
     interactionSource: MutableInteractionSource,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    pressedVeil: Float = 0.12f,
+    pressedScale: Float = 0.95f
 ): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
+        targetValue = if (pressed) pressedScale else 1f,
         animationSpec = spring(stiffness = 500f, dampingRatio = 0.7f),
         label = "glassPressScale"
     )
     val veil by animateFloatAsState(
-        targetValue = if (pressed) 0.12f else 0f,
+        targetValue = if (pressed) pressedVeil else 0f,
         animationSpec = tween(120),
         label = "glassPressVeil"
     )
