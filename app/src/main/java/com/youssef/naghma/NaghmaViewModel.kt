@@ -511,20 +511,67 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
             togglePlayPause()
             return
         }
-        // The stored path may point at the wrong folder (setting changed
-        // after the download) — the resolver searches both public folders.
-        val file = com.youssef.naghma.util.resolveHistoryFile(context, item.filePath)
-        if (!file.exists()) {
-            _error.value = "تعذّر العثور على الملف"
-            return
-        }
+        _error.value = ""
         try {
             stopPlaybackInternal()
             _previewTitle.value = null
             _previewPlaying.value = false
             _playProgress.value = 0f
-            val player = MediaPlayer().apply {
-                setDataSource(file.absolutePath)
+            val player = MediaPlayer()
+            var sourceSet = false
+            var lastError: Exception? = null
+            // 1. MediaStore content URI — the Android 15-safe path. A raw
+            // path into the public Downloads/Music folder can resolve with
+            // File.exists() yet fail to open inside the player.
+            val contentUri =
+                com.youssef.naghma.util.findHistoryUri(context, item.fileName)
+            if (contentUri != null) {
+                try {
+                    player.setDataSource(context, contentUri)
+                    sourceSet = true
+                } catch (e: Exception) {
+                    lastError = e
+                }
+            }
+            // 2. File descriptor of the resolved file, then 3. raw path.
+            if (!sourceSet) {
+                val file = com.youssef.naghma.util.resolveHistoryFile(
+                    context, item.filePath
+                )
+                if (!file.exists()) {
+                    player.release()
+                    _error.value = "تعذّر العثور على الملف"
+                    return
+                }
+                if (file.length() == 0L) {
+                    player.release()
+                    _error.value = "الملف فارغ — احذفه وأعد التنزيل"
+                    return
+                }
+                try {
+                    java.io.FileInputStream(file).use { input ->
+                        player.setDataSource(input.fd)
+                    }
+                    sourceSet = true
+                } catch (e: Exception) {
+                    lastError = e
+                }
+                if (!sourceSet) {
+                    try {
+                        player.setDataSource(file.absolutePath)
+                        sourceSet = true
+                    } catch (e: Exception) {
+                        lastError = e
+                    }
+                }
+            }
+            if (!sourceSet) {
+                player.release()
+                _error.value = "تعذّر تشغيل الملف" +
+                    (lastError?.message?.let { ": $it" } ?: "")
+                return
+            }
+            player.apply {
                 setOnPreparedListener {
                     it.start()
                     _playingItem.value = item
@@ -536,16 +583,17 @@ class NaghmaViewModel(app: Application) : AndroidViewModel(app) {
                     _previewPlaying.value = false
                     _playProgress.value = 0f
                 }
-                setOnErrorListener { _, _, _ ->
+                setOnErrorListener { _, what, extra ->
                     _isPlaying.value = false
-                    _error.value = "تعذّر تشغيل الملف"
+                    _error.value = "تعذّر تشغيل الملف ($what/$extra)"
                     true
                 }
                 prepareAsync()
             }
             mediaPlayer = player
-        } catch (_: Exception) {
-            _error.value = "تعذّر تشغيل الملف"
+        } catch (e: Exception) {
+            _error.value = "تعذّر تشغيل الملف" +
+                (e.message?.let { ": $it" } ?: "")
         }
     }
 

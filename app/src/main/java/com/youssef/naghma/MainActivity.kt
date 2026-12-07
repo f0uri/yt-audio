@@ -62,12 +62,14 @@ import com.youssef.naghma.ui.screens.SettingsScreen
 import com.youssef.naghma.ui.theme.IosColors
 import com.youssef.naghma.ui.theme.IosFonts
 import com.youssef.naghma.ui.theme.NaghmaTheme
+import com.youssef.naghma.util.ClickSound
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ClickSound.init(this)
 
         // If the app was opened via the share menu with a YouTube link,
         // seed the input field from the intent.

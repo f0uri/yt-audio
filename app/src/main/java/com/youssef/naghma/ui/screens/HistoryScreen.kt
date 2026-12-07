@@ -2,6 +2,7 @@ package com.youssef.naghma.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,6 +48,7 @@ import com.youssef.naghma.ui.components.IosChip
 import com.youssef.naghma.ui.components.IosIconButton
 import com.youssef.naghma.ui.theme.IosColors
 import com.youssef.naghma.ui.theme.IosFonts
+import com.youssef.naghma.util.ClickSound
 import com.youssef.naghma.util.formatDate
 
 /** Library tab, copied from the user's HTML design: search pill, filter chips, rows. */
@@ -137,6 +139,10 @@ fun LibraryScreen(viewModel: NaghmaViewModel) {
             )
         }
 
+        // The rows sit lower on the screen, level with the home tab's
+        // artwork card, instead of crowding the top under the chips.
+        Spacer(modifier = Modifier.height(28.dp))
+
         // Playback / file errors must be visible here too (the home screen
         // is the only other place that shows them).
         if (error.isNotEmpty()) {
@@ -149,7 +155,10 @@ fun LibraryScreen(viewModel: NaghmaViewModel) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
-                    .clickable { viewModel.clearError() }
+                    .clickable {
+                        ClickSound.play()
+                        viewModel.clearError()
+                    }
             )
         }
 
@@ -219,38 +228,60 @@ private fun LibraryRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        IosIconButton(onClick = onToggleFavorite) {
-            Icon(
-                imageVector = if (item.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                contentDescription = "مفضلة",
-                tint = if (item.favorite) IosColors.Accent
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                modifier = Modifier.size(24.dp)
-            )
-        }
-        IosIconButton(onClick = onPlay) {
+        // The three actions sit in one aligned group: equal 40dp targets,
+        // equal gaps, vertically centred — not scattered at odd positions.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(IosColors.Accent),
+                modifier = Modifier.size(40.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = "تشغيل",
-                    tint = androidx.compose.ui.graphics.Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
+                IosIconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        imageVector = if (item.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                        contentDescription = "مفضلة",
+                        tint = if (item.favorite) IosColors.Accent
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
-        }
-        IosIconButton(onClick = onDelete) {
-            Icon(
-                imageVector = Icons.Filled.Delete,
-                contentDescription = "حذف",
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                modifier = Modifier.size(22.dp)
-            )
+            Box(
+                modifier = Modifier.size(40.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                IosIconButton(onClick = onPlay) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(IosColors.Accent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = "تشغيل",
+                            tint = androidx.compose.ui.graphics.Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier.size(40.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                IosIconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Filled.Delete,
+                        contentDescription = "حذف",
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
         }
     }
 }

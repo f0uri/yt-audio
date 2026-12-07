@@ -49,16 +49,22 @@ import coil3.compose.AsyncImage
 import com.youssef.naghma.ui.theme.IosColors
 import com.youssef.naghma.ui.theme.IosFonts
 import com.youssef.naghma.ui.theme.hueGradient
+import com.youssef.naghma.util.ClickSound
 
 /**
  * iOS-style components from the user's HTML design (system grey, red accent,
  * pill shapes, grouped cards). All taps use a SOFT haptic tick.
  */
 
-/** Audible tap click (system click sound). Call inside a click handler with
- * the View captured in the composable body. */
+/**
+ * Audible tap click. Every tap in the app goes through this function, so
+ * swapping the implementation here changes the sound everywhere at once.
+ * It now plays the bundled click asset (res/raw/click.wav) through
+ * SoundPool: the old system click stayed silent when the phone's "touch
+ * sounds" setting is off.
+ */
 fun playTapSound(view: android.view.View) {
-    view.playSoundEffect(android.view.SoundEffectConstants.CLICK)
+    ClickSound.play()
 }
 
 /** A soft haptic tick for taps — light, like the HTML's vibrate(8). */
@@ -188,7 +194,7 @@ fun IosRow(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f, fill = false)) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = label,
                     fontSize = 17.sp,

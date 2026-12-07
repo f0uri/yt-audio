@@ -1,8 +1,11 @@
 package com.youssef.naghma.util
 
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.provider.MediaStore
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -122,6 +125,62 @@ fun resolveHistoryFile(context: Context, filePath: String): File {
     return candidates.firstOrNull { it.exists() }
         ?: candidates.firstOrNull()
         ?: File(name)
+}
+
+/**
+ * Finds the downloaded file in MediaStore by its display name and returns
+ * its content:// URI, or null when MediaStore has no such entry.
+ *
+ * On Android 15 the player must be fed a content URI (or a file
+ * descriptor): a raw path into the public Downloads/Music folder can
+ * resolve with File.exists() yet fail to open inside MediaPlayer. The
+ * download's own name is tried first, then DownloadManager's duplicate
+ * renames (name-1 / name (1) / name_1).
+ */
+fun findHistoryUri(context: Context, fileName: String): Uri? {
+    val names = mutableListOf(fileName)
+    val base = fileName.substringBeforeLast('.')
+    val ext = fileName.substringAfterLast('.', "")
+    if (base != fileName) {
+        for (suffix in listOf("-1", " (1)", "_1")) {
+            names += if (ext.isNotEmpty()) "$base$suffix.$ext" else "$base$suffix"
+        }
+    }
+    val projection = arrayOf(MediaStore.MediaColumns._ID)
+    val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ?"
+    val resolver = context.contentResolver
+    for (name in names) {
+        val args = arrayOf(name)
+        try {
+            resolver.query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                projection, selection, args, null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    return ContentUris.withAppendedId(
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cursor.getLong(0)
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                resolver.query(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    projection, selection, args, null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        return ContentUris.withAppendedId(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI, cursor.getLong(0)
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+    return null
 }
 
 /**

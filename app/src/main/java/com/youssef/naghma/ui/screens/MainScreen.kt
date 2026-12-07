@@ -69,6 +69,7 @@ import com.youssef.naghma.ui.components.IosSectionHeader
 import com.youssef.naghma.ui.theme.IosColors
 import com.youssef.naghma.ui.theme.IosFonts
 import com.youssef.naghma.ui.theme.hueGradient
+import com.youssef.naghma.util.ClickSound
 import com.youssef.naghma.util.isYouTubeUrl
 import kotlinx.coroutines.delay
 
@@ -218,6 +219,7 @@ fun MainScreen(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) {
+                        ClickSound.play()
                         if (urlInput.isEmpty()) viewModel.pasteFromClipboard()
                         else viewModel.clearInput()
                     }
