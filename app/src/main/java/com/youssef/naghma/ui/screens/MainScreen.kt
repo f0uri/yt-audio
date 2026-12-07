@@ -1,8 +1,12 @@
 package com.youssef.naghma.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,423 +17,527 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.isSystemInDarkTheme
 import coil3.compose.AsyncImage
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextDirection
 import com.youssef.naghma.NaghmaViewModel
-import com.youssef.naghma.data.VideoInfo
-import com.youssef.naghma.ui.components.GlassCard
-import com.youssef.naghma.ui.components.GoldButton
-import com.youssef.naghma.ui.components.NadaGhostButton
-import com.youssef.naghma.ui.components.NadaSecondaryButton
-import com.youssef.naghma.ui.theme.NadaColors
-import com.youssef.naghma.ui.theme.NadaFonts
-import com.youssef.naghma.util.formatDuration
+import com.youssef.naghma.ui.components.CoverArt
+import com.youssef.naghma.ui.components.IosCtaButton
+import com.youssef.naghma.ui.components.IosIconButton
+import com.youssef.naghma.ui.components.IosRow
+import com.youssef.naghma.ui.components.IosSectionHeader
+import com.youssef.naghma.ui.theme.IosColors
+import com.youssef.naghma.ui.theme.IosFonts
+import com.youssef.naghma.ui.theme.hueGradient
+import com.youssef.naghma.util.isYouTubeUrl
+import kotlinx.coroutines.delay
+
+/** Formats seconds as m:ss, like the HTML's tm(). */
+fun formatDuration(seconds: Long): String {
+    if (seconds <= 0) return "—"
+    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+}
 
 /**
- * Home screen, nada's home layout (f0uri/nada assets/index.html + styles.css):
- * brand mark + title, lede, glass composer (field with link icon, clear and
- * ghost "لصق" inside the field, terracotta primary button), hint line.
- *
- * The URL field reads the ViewModel through collectAsState(), so pasting a
- * link (or any ViewModel change) recomposes the field and the text appears.
+ * Home tab, copied from the user's HTML design: big title + theme toggle,
+ * pill paste bar, artwork, meta, info group, red pill CTA.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(viewModel: NaghmaViewModel) {
+fun MainScreen(
+    viewModel: NaghmaViewModel,
+    darkTheme: Boolean,
+    onToggleTheme: () -> Unit
+) {
     val urlInput by viewModel.urlInput.collectAsState()
     val loading by viewModel.loading.collectAsState()
     val currentVideo by viewModel.currentVideo.collectAsState()
     val error by viewModel.error.collectAsState()
+    val downloading by viewModel.downloading.collectAsState()
+    val progress by viewModel.progress.collectAsState()
     val downloadStarted by viewModel.downloadStarted.collectAsState()
-    val updateInfo by viewModel.updateInfo.collectAsState()
-    val dark = isSystemInDarkTheme()
-    val ink = if (dark) NadaColors.InkDark else NadaColors.InkLight
-    val muted = if (dark) NadaColors.MutedDark else NadaColors.MutedLight
-    val soft = if (dark) NadaColors.SoftDark else NadaColors.SoftLight
-    val accent = if (dark) NadaColors.AccentDark else NadaColors.AccentLight
-    val accentD = if (dark) NadaColors.AccentDarkDark else NadaColors.AccentDarkLight
-    val placeholder = if (dark) NadaColors.PlaceholderDark else NadaColors.PlaceholderLight
-    val fieldBg = if (dark) NadaColors.FieldDark else NadaColors.FieldLight
+    val autoDownload by viewModel.autoDownload.collectAsState()
+    var showFormatSheet by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState()
+
+    // Auto-fetch info when a valid URL appears (HTML debounces input by 350ms).
+    var lastAutoLoadedUrl by remember { mutableStateOf("") }
+    LaunchedEffect(urlInput) {
+        delay(350)
+        val url = urlInput.trim()
+        if (url.isNotEmpty() && url != lastAutoLoadedUrl && isYouTubeUrl(url)) {
+            lastAutoLoadedUrl = url
+            viewModel.loadVideo()
+        }
+    }
+    // Auto-download after the info arrives, when the setting is on.
+    LaunchedEffect(currentVideo, autoDownload) {
+        if (currentVideo != null && autoDownload && !downloading && !downloadStarted) {
+            viewModel.startDownload()
+        }
+    }
+
+    val artScale by animateFloatAsState(
+        targetValue = if (currentVideo != null) 1.02f else 1f,
+        animationSpec = spring(stiffness = 300f, dampingRatio = 0.7f),
+        label = "artScale"
+    )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 20.dp)
+            .padding(top = 34.dp, bottom = 230.dp)
     ) {
-        // Update card (OTA): shown when a newer release exists on GitHub
-        updateInfo?.let { info ->
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp)
-            ) { padding ->
-                Column(modifier = Modifier.padding(padding)) {
-                    Text(
-                        text = "يوجد تحديث جديد — نغمة ${info.versionName}",
-                        color = accent,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = NadaFonts
+        // Top: title + theme toggle
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "تنزيل الصوت",
+                fontSize = 34.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = IosFonts,
+                modifier = Modifier.weight(1f)
+            )
+            IosIconButton(onClick = onToggleTheme) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (darkTheme) Icons.Filled.WbSunny else Icons.Filled.DarkMode,
+                        contentDescription = "تغيير المظهر",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp)
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "اضغط تنزيل باش تحمّل النسخة الجديدة وتثبتها.",
-                        color = muted,
-                        fontSize = 14.sp,
-                        fontFamily = NadaFonts
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    GoldButton(
-                        text = "تنزيل التحديث",
-                        icon = Icons.Filled.Download,
-                        onClick = viewModel::downloadUpdate,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Pill paste bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Link,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            BasicTextField(
+                value = urlInput,
+                onValueChange = viewModel::setUrl,
+                modifier = Modifier.weight(1f),
+                textStyle = TextStyle(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 17.sp,
+                    fontFamily = IosFonts,
+                    textDirection = TextDirection.Ltr
+                ),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                decorationBox = { inner ->
+                    if (urlInput.isEmpty()) {
+                        Text(
+                            text = "الصق رابط يوتيوب",
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            fontSize = 17.sp,
+                            fontFamily = IosFonts
+                        )
+                    }
+                    inner()
+                }
+            )
+            Text(
+                text = if (urlInput.isEmpty()) "لصق" else "مسح",
+                color = IosColors.Accent,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = IosFonts,
+                modifier = Modifier
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
                     ) {
-                        NadaGhostButton(
-                            text = "لاحقاً",
-                            onClick = viewModel::dismissUpdate
+                        if (urlInput.isEmpty()) viewModel.pasteFromClipboard()
+                        else viewModel.clearInput()
+                    }
+                    .padding(start = 6.dp, top = 6.dp, bottom = 6.dp)
+            )
+        }
+        if (error.isNotEmpty()) {
+            Text(
+                text = error,
+                color = IosColors.Accent,
+                fontSize = 14.sp,
+                fontFamily = IosFonts,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp)
+            )
+        }
+
+        // Artwork
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 26.dp, bottom = 22.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val artSize = minOf(maxWidth * 0.72f, 290.dp)
+            Box(
+                modifier = Modifier
+                    .size(artSize)
+                    .graphicsLayer(scaleX = artScale, scaleY = artScale)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(
+                        if (currentVideo != null) hueGradient(currentVideo.title)
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                val video = currentVideo
+                if (video != null && video.thumbnailUrl.isNotEmpty()) {
+                    AsyncImage(
+                        model = video.thumbnailUrl,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(artSize)
+                            .clip(RoundedCornerShape(30.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.MusicNote,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        modifier = Modifier.size(64.dp)
+                    )
+                }
+            }
+        }
+
+        // Meta
+        Text(
+            text = currentVideo?.title ?: "لم يتم اختيار مقطع",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = IosFonts,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            text = when {
+                loading -> "جارٍ جلب المعلومات…"
+                currentVideo != null -> "جاهز للتنزيل"
+                else -> "الصق رابط فيديو للبدء"
+            },
+            fontSize = 17.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            fontFamily = IosFonts,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp, bottom = 22.dp)
+        )
+
+        // Info group
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surface)
+        ) {
+            IosRow(
+                label = "الصيغة",
+                value = "M4A · AAC",
+                onClick = { showFormatSheet = true },
+                trailing = {
+                    Icon(
+                        imageVector = Icons.Filled.KeyboardArrowLeft,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            )
+            IosRow(
+                label = "المدة",
+                value = currentVideo?.let { formatDuration(it.durationSeconds) } ?: "—",
+                showDivider = true
+            )
+            IosRow(
+                label = "الحجم التقريبي",
+                value = "—",
+                showDivider = true
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // CTA
+        IosCtaButton(
+            text = when {
+                downloading -> "جارٍ التنزيل $progress%"
+                downloadStarted -> "تم الحفظ في المكتبة"
+                loading -> "جارٍ جلب المعلومات…"
+                else -> "تنزيل الصوت"
+            },
+            enabled = !loading && (currentVideo != null || urlInput.isNotBlank()),
+            progress = if (downloading) progress / 100f else -1f,
+            onClick = {
+                when {
+                    downloadStarted -> {
+                        viewModel.dismissDownloaded()
+                        viewModel.clearInput()
+                    }
+                    currentVideo != null -> viewModel.startDownload()
+                    else -> viewModel.loadVideo()
+                }
+            }
+        )
+
+        // Queue (current download)
+        if (downloading && currentVideo != null) {
+            IosSectionHeader("قيد التنزيل")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CoverArt(
+                        title = currentVideo.title,
+                        thumbnailUrl = currentVideo.thumbnailUrl,
+                        size = 56.dp
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = currentVideo.title,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = IosFonts,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "$progress%",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            fontFamily = IosFonts
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                                )
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth((progress / 100f).coerceIn(0f, 1f))
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(IosColors.Accent)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    IosIconButton(onClick = viewModel::cancelDownload) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "إلغاء",
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
         }
+    }
 
-        // Brand row (nada .topbar + .brand): 52dp mark + eyebrow + title
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 10.dp, bottom = 18.dp, start = 2.dp, end = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .shadow(10.dp, RoundedCornerShape(16.dp), spotColor = Color(0x2E8C5A3C))
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        if (dark) Brush.linearGradient(
-                            listOf(Color(0xFFC88468), NadaColors.AccentDark, NadaColors.AccentDarkDark)
-                        ) else Brush.linearGradient(
-                            listOf(NadaColors.AccentTopLight, NadaColors.AccentLight, NadaColors.AccentDarkLight)
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "♪",
-                    color = NadaColors.PrimaryTextOnAccent,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = NadaFonts
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "NAGHMA",
-                    color = accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = NadaFonts,
-                    letterSpacing = 2.sp
-                )
-                Text(
-                    text = "نغمة",
-                    color = ink,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = NadaFonts
-                )
-            }
-        }
-
-        // Lede (nada .lede)
-        Text(
-            text = "الصق رابط فيديو يوتيوب، وننزّل لك صوته بجودة عالية — واحفظه في التنزيلات.",
-            color = muted,
-            fontSize = 15.5.sp,
-            lineHeight = 26.sp,
-            fontFamily = NadaFonts,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 2.dp, end = 2.dp, top = 16.dp, bottom = 20.dp)
-        )
-
-        // Composer (nada .composer.glass): field + primary button
-        GlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(26.dp)
-        ) { padding ->
-            Column(modifier = Modifier.padding(padding)) {
-                // Field (nada .field): link icon, input, clear, ghost "لصق"
+    // Format sheet
+    if (showFormatSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showFormatSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(fieldBg)
-                ) {
-                    BasicTextField(
-                        value = urlInput,
-                        onValueChange = viewModel::setUrl,
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                        textStyle = TextStyle(
-                            color = ink,
-                            fontSize = 14.5.sp,
-                            fontFamily = NadaFonts,
-                            textDirection = TextDirection.Ltr
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                        decorationBox = { innerTextField ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Link,
-                                    contentDescription = null,
-                                    tint = soft,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier.weight(1f),
-                                    contentAlignment = Alignment.CenterStart
-                                ) {
-                                    if (urlInput.isEmpty()) {
-                                        Text(
-                                            text = "https://www.youtube.com/watch?v=…",
-                                            color = placeholder,
-                                            fontSize = 14.5.sp,
-                                            fontFamily = NadaFonts,
-                                            maxLines = 1
-                                        )
-                                    }
-                                    innerTextField()
-                                }
-                                if (urlInput.isNotEmpty()) {
-                                    IconButton(
-                                        onClick = viewModel::clearInput,
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Close,
-                                            contentDescription = "مسح",
-                                            tint = soft,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
-                                }
-                                NadaGhostButton(
-                                    text = "لصق",
-                                    onClick = viewModel::pasteFromClipboard
-                                )
-                            }
-                        }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Primary button (nada .primary)
-                GoldButton(
-                    text = "تنزيل الصوت",
-                    icon = Icons.Filled.Download,
-                    onClick = {
-                        if (currentVideo == null) {
-                            viewModel.loadVideo()
-                        } else {
-                            viewModel.startDownload()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = urlInput.isNotBlank() && !loading
+                        .padding(top = 8.dp)
+                        .size(width = 38.dp, height = 5.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f))
                 )
             }
-        }
-
-        // Hint row (nada .hint-row / .fine)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "يُحفظ الصوت في مجلد التنزيلات",
-                color = soft,
-                fontSize = 12.sp,
-                fontFamily = NadaFonts
+                text = "الصيغة",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = IosFonts,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp)
             )
-        }
-
-        // Loading state
-        if (loading) {
-            Spacer(modifier = Modifier.height(20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 20.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.surface)
             ) {
-                CircularProgressIndicator(
-                    color = accent,
-                    modifier = Modifier.size(24.dp)
+                FormatOption(
+                    name = "MP3 · 320",
+                    desc = "أعلى جودة · 8.4 MB",
+                    selected = false,
+                    enabled = false,
+                    onClick = {}
                 )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "جارٍ تحميل معلومات الفيديو…",
-                    color = muted,
-                    fontSize = 14.sp,
-                    fontFamily = NadaFonts
+                FormatOption(
+                    name = "MP3 · 128",
+                    desc = "حجم أصغر · 3.4 MB",
+                    selected = false,
+                    enabled = false,
+                    onClick = {},
+                    showDivider = true
                 )
-            }
-        }
-
-        // Error message
-        if (error.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(16.dp))
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp)
-            ) { padding ->
-                Text(
-                    text = error,
-                    color = accentD,
-                    fontSize = 14.sp,
-                    fontFamily = NadaFonts,
-                    modifier = Modifier.padding(padding)
+                FormatOption(
+                    name = "M4A · AAC",
+                    desc = "جودة عالية بحجم صغير · 4.1 MB",
+                    selected = true,
+                    enabled = true,
+                    onClick = { showFormatSheet = false },
+                    showDivider = true
                 )
             }
         }
-
-        // Result card (nada .card)
-        currentVideo?.let { video ->
-            Spacer(modifier = Modifier.height(20.dp))
-            ResultCard(video = video, onDownload = viewModel::startDownload)
-        }
-
-        // Download progress
-        if (downloadStarted) {
-            Spacer(modifier = Modifier.height(20.dp))
-            GlassCard(modifier = Modifier.fillMaxWidth()) { padding ->
-                Column(modifier = Modifier.padding(padding)) {
-                    Text(
-                        text = "جارٍ التنزيل…",
-                        color = accent,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = NadaFonts
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = { 0.7f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                        color = accent,
-                        trackColor = if (dark) Color(0xFF2A241E) else Color(0xFFE7D9C8)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    NadaSecondaryButton(
-                        text = "فتح الملف بعد التنزيل",
-                        onClick = viewModel::openCurrentVideo
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
 @Composable
-private fun ResultCard(video: VideoInfo, onDownload: () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val ink = if (dark) NadaColors.InkDark else NadaColors.InkLight
-    val muted = if (dark) NadaColors.MutedDark else NadaColors.MutedLight
-    GlassCard(modifier = Modifier.fillMaxWidth()) { padding ->
-        Column(modifier = Modifier.padding(padding)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(96.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                ) {
-                    if (video.thumbnailUrl.isNotEmpty()) {
-                        AsyncImage(
-                            model = video.thumbnailUrl,
-                            contentDescription = "صورة مصغرة",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
+private fun FormatOption(
+    name: String,
+    desc: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    showDivider: Boolean = false
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp)
+                    .height(0.5.dp)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = enabled,
+                    onClick = onClick
+                )
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = name,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = IosFonts,
+                        color = if (enabled) Color.Unspecified
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                    )
+                    if (!enabled) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "قريباً",
+                            fontSize = 12.sp,
+                            color = IosColors.Accent,
+                            fontFamily = IosFonts
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = video.title,
-                        color = ink,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = NadaFonts
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = formatDuration(video.durationSeconds),
-                        color = muted,
-                        fontSize = 14.sp,
-                        fontFamily = NadaFonts
-                    )
-                }
+                Text(
+                    text = desc,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    fontFamily = IosFonts
+                )
             }
-            Spacer(modifier = Modifier.height(14.dp))
-            GoldButton(
-                text = "بدء التنزيل",
-                icon = Icons.Filled.Download,
-                onClick = onDownload,
-                modifier = Modifier.fillMaxWidth()
-            )
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = IosColors.Accent,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 }
